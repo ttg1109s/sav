@@ -116,8 +116,8 @@ function _removeDropdownMenuImmediately() {
 function closeDropdownMenu() {
     const overlay = document.getElementById('dropdown-menu-overlay');
     const menu = document.getElementById('dropdown-menu-panel');
-    if (!menu) { if (overlay) overlay.remove(); return; } // không có menu nào đang mở (hiếm, race) — dọn overlay lỡ còn sót, không animate gì
-    if (overlay) overlay.remove(); // overlay trong suốt (chỉ để bắt click ra ngoài) — không cần animate, gỡ ngay để KHÔNG còn chặn tương tác trong lúc menu đang animate ra
+    if (overlay) overlay.remove(); // overlay trong suốt — gỡ ngay để không chặn tương tác lúc menu animate
+    if (!menu) return; // guard: race hiếm, không còn menu để animate
     const openedAbove = menu.dataset.openedAbove === 'true';
     menu.style.opacity = '0';
     menu.style.transform = `translateY(${openedAbove ? '8px' : '-8px'})`;
