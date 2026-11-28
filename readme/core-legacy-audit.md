@@ -132,7 +132,7 @@ Cột "Nợ cũ": file đã có trong bản sổ nợ trước (12/07/2026) hay 
 
 ### 4.1 Core rule
 
-#### Rule 1 — rẽ nhánh nghiệp vụ (40)
+#### Rule 1 — rẽ nhánh nghiệp vụ (39)
 
 | Vị trí | Hàm | Mô tả | Trạng thái | Nguồn | Nợ cũ | Ghi chú |
 |---|---|---|---|---|---|---|
@@ -145,7 +145,7 @@ Cột "Nợ cũ": file đã có trong bản sổ nợ trước (12/07/2026) hay 
 | `core/video-editor/filmstrip.js:40` | `buildCutFilmstripFrames` | if-return: nhánh ghi/gọi khác chỗ — {call input.dispose} / {call onProgress, call document.createElement} | FAIL | Review (máy quét bỏ sót) | Không |  |
 | `core/video-editor/filmstrip.js:52` | `buildCutFilmstripFrames` | if-return: nhánh ghi/gọi khác chỗ — {call onProgress} / {call document.createElement, set out.width} | FAIL | Review (máy quét bỏ sót) | Không |  |
 | `core/video-editor/webcodecs-engine.js:138` | `processVideo` | if-elseif: nhánh ghi/gọi khác chỗ — {set video.process, set video.processedWidth} / {set video.rotate, set video.flip} / {} | FAIL | Review (máy quét bỏ sót) | Không |  |
-| `core/auto-switch-visual.js:77` | `pickNextAutoSwitchStyleFromGroupList` | if-else theo selectMode: chọn ngẫu nhiên / chọn kế tiếp — 2 thuật toán chọn | FAIL | Review 20/10 (phán quyết khác thuật toán) | Có |  |
+
 | `core/custom-effect.js:434` | `resolveCustomEffectSliderInput` | ternary theo isFloat: parseFloat / parseInt — 2 luật đọc số | FAIL | Review 20/10 (phán quyết khác thuật toán) | Có |  |
 | `core/file-manager/photo-ui.js:95` | `computeInteractPos` | ternary theo fitMode: contain (min) / cover (max) — 2 luật khớp khung | FAIL | Review 20/10 (phán quyết khác thuật toán) | Có |  |
 | `core/gameplay/engine-ui.js:36` | `showTapTierPopup` | if-else theo comboStreak: popup combo (chữ ×n + scale + class) / popup thường — 2 dạng hiển thị, lệch vị trí ghi | FAIL | Review 20/10 (phán quyết khác thuật toán) | Có |  |
@@ -1210,5 +1210,7 @@ _Đã dọn hết 21/10/2026 (2 chỗ `requestVideoFrameCallback` qua adapter `r
 | EV-LISTENER-1 | `event/listener/visualizer-display.js:58` | Ủy quyền closest()/bảng tuyến chỉ để xác định phần tử rồi eventBus.send — không phải rẽ nhánh nghiệp vụ (review) |
 
 </details>
+
+- Cập nhật 28/11/2026 (plan-debt-domains — Auto-Switch visual, Rule 1): `pickNextAutoSwitchStyleFromGroupList` tách thành 2 hàm Core thuần `pickNextAutoSwitchStyleFromGroupListRandom`/`...Sequential`; Workflow `workflowAutoSwitchVisual._pickNextStyle()` dùng `VirtualMachineState.run()` chọn thuật toán theo `autoSwitchVisualMode`. Giữ nguyên hành vi: sequential đi group kế (current group không có trong candidates thì group đầu); random tránh group hiện tại nếu có nhiều group; group style `random` tiếp tục tránh style hiện tại nếu có nhiều style. Xoá 1 FAIL Rule 1 khỏi ledger; Rule 1 chi tiết 40 → 39.
 
 ← [Quay lại README](../README.md)
