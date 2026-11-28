@@ -241,7 +241,14 @@ const workflowAutoSwitchVisual = {
         VirtualMachineState.run([
             { state: listBy, operation: '===', value: 'group', callback: () => {
                 const groupList = normalizeAutoSwitchGroupList(cfg.autoSwitchVisualGroupList, EFFECT_GROUPS); // core/auto-switch-visual.js
-                next = pickNextAutoSwitchStyleFromGroupList(groupList, cfg.autoSwitchVisualMode, currentStyle, STYLE_TO_GROUP, EFFECT_GROUPS);
+                VirtualMachineState.run([
+                    { state: cfg.autoSwitchVisualMode, operation: '===', value: 'random', callback: () => {
+                        next = pickNextAutoSwitchStyleFromGroupListRandom(groupList, currentStyle, STYLE_TO_GROUP, EFFECT_GROUPS);
+                    } },
+                    { state: cfg.autoSwitchVisualMode, operation: '===', value: 'sequential', callback: () => {
+                        next = pickNextAutoSwitchStyleFromGroupListSequential(groupList, currentStyle, STYLE_TO_GROUP, EFFECT_GROUPS);
+                    } },
+                ]);
             } },
             { state: listBy, operation: '===', value: 'style', callback: () => {
                 const styleList = normalizeAutoSwitchStyleList(cfg.autoSwitchVisualStyleList, MODES); // core/auto-switch-visual.js
