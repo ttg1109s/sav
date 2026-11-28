@@ -68,22 +68,30 @@
          * (ưu tiên khác style đang chạy). Không mục nào tick -> null.
          * @param {Array<{key,enabled,style}>} groupList @param {'sequential'|'random'} selectMode @param {string} currentStyle
          * @param {Object<string,string>} styleToGroup @param {Object<string,string[]>} effectGroups @returns {string|null} */
-        function pickNextAutoSwitchStyleFromGroupList(groupList, selectMode, currentStyle, styleToGroup, effectGroups) {
+        function pickNextAutoSwitchStyleFromGroupListSequential(groupList, currentStyle, styleToGroup, effectGroups) {
             const candidates = groupList.filter((item) => item.enabled);
             if (candidates.length === 0) return null;
             const currentGroup = styleToGroup[currentStyle];
             const pos = candidates.findIndex((item) => item.key === currentGroup);
-            let next;
-            if (selectMode === 'random') {
-                const pool = candidates.length > 1 ? candidates.filter((item) => item.key !== currentGroup) : candidates;
-                next = pool[Math.floor(Math.random() * pool.length)];
-            } else {
-                next = candidates[(pos + 1) % candidates.length];
-            }
+            const next = candidates[(pos + 1) % candidates.length];
             if (next.style !== 'random') return next.style;
             const styles = effectGroups[next.key] || [];
             const pool = styles.length > 1 ? styles.filter((k) => k !== currentStyle) : styles;
             return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+        }
+
+        /** Chọn group ngẫu nhiên, tránh group hiện tại khi có lựa chọn khác; style 'random' trong group cũng
+         * tránh style hiện tại nếu có lựa chọn khác. Thuật toán random độc lập với nhánh sequential. */
+        function pickNextAutoSwitchStyleFromGroupListRandom(groupList, currentStyle, styleToGroup, effectGroups) {
+            const candidates = groupList.filter((item) => item.enabled);
+            if (candidates.length === 0) return null;
+            const currentGroup = styleToGroup[currentStyle];
+            const pool = candidates.length > 1 ? candidates.filter((item) => item.key !== currentGroup) : candidates;
+            const next = pool[Math.floor(Math.random() * pool.length)];
+            if (next.style !== 'random') return next.style;
+            const styles = effectGroups[next.key] || [];
+            const stylePool = styles.length > 1 ? styles.filter((k) => k !== currentStyle) : styles;
+            return stylePool.length ? stylePool[Math.floor(Math.random() * stylePool.length)] : null;
         }
 
         /** Nhánh 'fixed' — số ms cho LẦN ĐẾM KẾ TIẾP: 'const' = autoSwitchVisualSecondsFixed; 'random' = ngẫu
