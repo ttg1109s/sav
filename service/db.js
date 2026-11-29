@@ -310,11 +310,12 @@
                 const result = { status: 'ok', folderId };
                 const existing = folders.get(folderId);
                 const indexReq = meta.get('folderIndex');
+                const deletedReq = meta.get('deletedFolderIds');
                 let ready = 0;
                 let duplicateName = false;
                 const finish = () => {
-                    if (++ready !== 2) return;
-                    if (existing.result) { result.status = 'duplicateId'; return; }
+                    if (++ready !== 3) return;
+                    if (existing.result || (deletedReq.result || []).includes(folderId)) { result.status = 'duplicateId'; return; }
                     const index = { song: [], video: [], photo: [], ...(indexReq.result || {}) };
                     const cursorReq = folders.openCursor();
                     cursorReq.onerror = () => tx.abort();
@@ -335,6 +336,7 @@
                 };
                 existing.onsuccess = finish;
                 indexReq.onsuccess = finish;
+                deletedReq.onsuccess = finish;
                 return _awaitTx(tx, result);
             });
         }
@@ -343,17 +345,20 @@
             keys = [...new Set(keys)];
             if (!keys.length) return Promise.resolve({ status: 'ok', addedCount: 0 });
             const mediaStoreName = MEDIA_STORES_BY_TYPE[type].meta;
-            return makeMultiStoreAccessor([mediaStoreName, 'folder_song'])('readwrite', (tx) => {
+            return makeMultiStoreAccessor([mediaStoreName, 'folder_song', 'folders'])('readwrite', (tx) => {
                 const mediaStore = tx.objectStore(mediaStoreName);
                 const mapStore = tx.objectStore('folder_song');
+                const foldersStore = tx.objectStore('folders');
                 const result = { status: 'ok', addedCount: 0, missingCount: 0, map: null };
                 const mapReq = mapStore.get(folderId);
+                const folderReq = foldersStore.get(folderId);
                 const metas = new Array(keys.length);
-                let pending = keys.length + 1;
+                let pending = keys.length + 2;
                 const finish = () => {
                     if (--pending !== 0) return;
                     const map = mapReq.result;
-                    if (!map) { result.status = 'notFound'; return; }
+                    if (!map || !folderReq.result) { result.status = 'notFound'; return; }
+                    if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return; }
                     // Process in input order. Existing position is restored for tombstoned membership.
                     for (let i = 0; i < keys.length; i++) {
                         const meta = metas[i];
@@ -375,7 +380,9 @@
                     result.map = map;
                 };
                 mapReq.onerror = () => { tx.abort(); };
+                folderReq.onerror = () => { tx.abort(); };
                 mapReq.onsuccess = finish;
+                folderReq.onsuccess = finish;
                 keys.forEach((key, index) => {
                     const req = mediaStore.get(key);
                     req.onerror = () => { tx.abort(); };
@@ -388,17 +395,20 @@
         function removeMediaFromFolderAtomic(type, keys, folderId) {
             keys = [...new Set(keys)];
             if (!keys.length) return Promise.resolve({ status: 'ok', removedCount: 0 });
-            return makeMultiStoreAccessor([MEDIA_STORES_BY_TYPE[type].meta, 'folder_song'])('readwrite', (tx) => {
+            return makeMultiStoreAccessor([MEDIA_STORES_BY_TYPE[type].meta, 'folder_song', 'folders'])('readwrite', (tx) => {
                 const mediaStore = tx.objectStore(MEDIA_STORES_BY_TYPE[type].meta);
                 const mapStore = tx.objectStore('folder_song');
+                const foldersStore = tx.objectStore('folders');
                 const result = { status: 'ok', removedCount: 0, map: null };
                 const mapReq = mapStore.get(folderId);
+                const folderReq = foldersStore.get(folderId);
                 const metas = new Array(keys.length);
-                let pending = keys.length + 1;
+                let pending = keys.length + 2;
                 const finish = () => {
                     if (--pending !== 0) return;
                     const map = mapReq.result;
-                    if (!map) { result.status = 'notFound'; return; }
+                    if (!map || !folderReq.result) { result.status = 'notFound'; return; }
+                    if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return; }
                     for (const meta of metas) {
                         if (!meta || !meta.folder || !(folderId in meta.folder)) continue;
                         const pos = meta.folder[folderId];
@@ -412,7 +422,9 @@
                     result.map = map;
                 };
                 mapReq.onerror = () => tx.abort();
+                folderReq.onerror = () => tx.abort();
                 mapReq.onsuccess = finish;
+                folderReq.onsuccess = finish;
                 keys.forEach((key, index) => {
                     const req = mediaStore.get(key);
                     req.onerror = () => tx.abort();
