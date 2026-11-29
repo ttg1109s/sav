@@ -834,7 +834,9 @@ const workflowPlaylist = {
 
         const skippedFilenames = [];
         const uploadedVideoKeys = [];
+        let shieldExecuted = false;
         await withLoadingShield(tFormat('common.upload.loadingProgress', { done: 1, total: fileArray.length }), async () => {
+            shieldExecuted = true;
             for (let i = 0; i < fileArray.length; i++) {
                 const file = fileArray[i];
                 setLoadingShieldText(tFormat('common.upload.loadingProgress', { done: i + 1, total: fileArray.length })); // core/loading-shield-util.js
@@ -851,6 +853,7 @@ const workflowPlaylist = {
             }
             await this._attachKeysToActiveFolder(uploadedVideoKeys, 'video');
         });
+        if (!shieldExecuted) return { status: 'busy' };
         // Input tự dọn value trong listener (event/listener/playlist.js). Nguồn Video -> làm mới để Next/Prev thấy video mới.
         await workflowVideoPlayer.refreshVideoPlaylistIfActive(); // event/workflow/video-player.js — tự guard Nguồn
         await this._alertFailedFiles(oversizedFiles);
