@@ -452,7 +452,7 @@ const workflowFileManagerStorage = {
         await alertModal(t('common.storage.deleteBrokenDone'));
     },
 
-    /** Gỡ khỏi mọi folder TRƯỚC (không để key "ma" — upload lại cùng tên sẽ nhân đôi trong folder) rồi xoá record.
+    /** Xoá media lỗi bằng transaction gộp media stores + folder_song; tránh ghost key/duplicate membership.
      * @returns {Promise<string[]>} key đã xoá */
     async _deleteBrokenOfType(mediaType, results, skipKey) {
         return deleteCorruptedMediaRecords(mediaType, results, skipKey); // core/storage-manager.js — deletion transaction also removes folder memberships
