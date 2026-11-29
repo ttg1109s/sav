@@ -202,10 +202,9 @@ async function createFolder(folderId, name, type) {
     return createFolderAtomic(folderId, { id: folderId, name, type, isReadOnly: false, applyFilter: true, filterConfig: null }, { list: [], empty: 0 }, type); // service/db.js — atomic 3-store mutation
 }
 
-/** Ghi tên mới cho record đã đọc sẵn (Workflow đã kiểm tên trùng). @param {object} record @param {string} newName */
-async function renameFolder(record, newName) {
-    record.name = newName;
-    await setFolderRecord(record.id, record); // service/db.js
+/** Rename atomically; DB validates duplicate names and folder existence. @param {string} folderId @param {string} newName */
+async function renameFolder(folderId, newName) {
+    return renameFolderAtomic(folderId, newName); // service/db.js
 }
 
 /**
@@ -239,42 +238,23 @@ async function removeSongsFromFolder(itemKeys, folderId, mediaType) {
     return removeMediaFromFolderAtomic(mediaType, itemKeys, folderId); // service/db.js — tombstone map atomic với đọc metadata
 }
 
-/** Ghi cờ Hidden (`excludeFromMainPlaylist`) lên record đã đọc sẵn. */
-async function setFolderExcludeFlag(record, enabled) {
-    record.excludeFromMainPlaylist = enabled;
-    await setFolderRecord(record.id, record); // service/db.js
+/** Atomic setting updates — DB checks folder existence to prevent deleted-record resurrection. */
+async function setFolderExcludeFlag(folderId, enabled) {
+    return updateFolderRecordAtomic(folderId, { excludeFromMainPlaylist: enabled }); // service/db.js
+}
+async function setFolderReadOnlyFlag(folderId, enabled) {
+    return updateFolderRecordAtomic(folderId, { isReadOnly: enabled }); // service/db.js
+}
+async function setFolderApplyFilterFlag(folderId, enabled) {
+    return updateFolderRecordAtomic(folderId, { applyFilter: enabled }); // service/db.js
+}
+async function setFolderFilterConfig(folderId, config) {
+    return updateFolderRecordAtomic(folderId, { filterConfig: config }); // service/db.js
 }
 
-/** Ghi cờ Read-only (`isReadOnly`) lên record đã đọc sẵn. */
-async function setFolderReadOnlyFlag(record, enabled) {
-    record.isReadOnly = enabled;
-    await setFolderRecord(record.id, record); // service/db.js
-}
-
-/** Ghi cờ "Áp dụng filter" (`applyFilter`) lên record đã đọc sẵn. */
-async function setFolderApplyFilterFlag(record, enabled) {
-    record.applyFilter = enabled;
-    await setFolderRecord(record.id, record); // service/db.js
-}
-
-/** Ghi bộ rule filter riêng của folder (`filterConfig`, null = chưa cấu hình) lên record đã đọc sẵn. */
-async function setFolderFilterConfig(record, config) {
-    record.filterConfig = config;
-    await setFolderRecord(record.id, record); // service/db.js
-}
-
-/**
- * Restore default settings — đưa 4 cờ cài đặt về giá trị lúc tạo; giữ id/tên/type/nội dung (dữ liệu,
- * không phải cài đặt). Nhận `record` đã đọc sẵn từ Workflow.
- * @param {{id: string}} record
- * @returns {Promise<void>}
- */
-async function resetFolderRecordSettings(record) {
-    record.excludeFromMainPlaylist = false;
-    record.isReadOnly = false;
-    record.applyFilter = true;
-    record.filterConfig = null;
-    await setFolderRecord(record.id, record); // service/db.js
+/** Restore default settings atomically; folder record is not resurrected if concurrently deleted. */
+async function resetFolderRecordSettings(folderId) {
+    return updateFolderRecordAtomic(folderId, { excludeFromMainPlaylist: false, isReadOnly: false, applyFilter: true, filterConfig: null }); // service/db.js
 }
 
 /** Ghi kết quả migrate 1 lần `meta.folderIndex` + cờ đã migrate. */
