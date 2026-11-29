@@ -764,7 +764,9 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
             if (!keys.length) return Promise.resolve([]); // guard — không mở transaction rỗng
             const report = typeof onProgress === 'function' ? onProgress : () => {};
             const names = MEDIA_STORES_BY_TYPE[type];
-            return _mediaTxByType[type]('readonly', (tx) => new Promise((resolve, reject) => {
+            return _mediaTxByType[type]('readonly', (tx) => {
+                const txComplete = _awaitTx(tx, undefined);
+                return new Promise((resolve, reject) => {
                 const metaStoreObj = tx.objectStore(names.meta);
                 const blobStoreObj = tx.objectStore(names.blob);
                 const thumbStoreObj = tx.objectStore(names.thumb);
@@ -790,7 +792,8 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                     readInto(blobStoreObj, 'blob');
                     readInto(thumbStoreObj, 'thumbs');
                 });
-            }));
+            })).then(async (records) => { await txComplete; return records; });
+            });
         }
 
         /** Đọc TOÀN BỘ record đã ghép của 1 loại (cursor trên store meta) trong ĐÚNG 1 transaction. Kết quả gộp `key`
@@ -798,7 +801,9 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
         function _readAllMediaRecords(type, onProgress) {
             const report = typeof onProgress === 'function' ? onProgress : () => {};
             const names = MEDIA_STORES_BY_TYPE[type];
-            return _mediaTxByType[type]('readonly', (tx) => new Promise((resolve, reject) => {
+            return _mediaTxByType[type]('readonly', (tx) => {
+                const txComplete = _awaitTx(tx, undefined);
+                return new Promise((resolve, reject) => {
                 const metaStoreObj = tx.objectStore(names.meta);
                 const blobStoreObj = tx.objectStore(names.blob);
                 const thumbStoreObj = tx.objectStore(names.thumb);
@@ -838,7 +843,8 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                         cursor.continue();
                     };
                 };
-            }));
+            })).then(async (records) => { await txComplete; return records; });
+            });
         }
 
         // ----- Đọc -----
@@ -1071,8 +1077,21 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                 const result = { status: 'ok', type, resetFolderCount: 0, removedOrphanMapCount: 0 };
                 const indexReq = meta.get('folderIndex');
                 const seenFolderIds = new Set();
+                let cursorDone = false;
+                let indexLoaded = false;
+                const cleanupOrphanMaps = () => {
+                    if (!cursorDone || !indexLoaded) return;
+                    const index = indexReq.result || {};
+                    (index[type] || []).forEach((folderId) => {
+                        if (!seenFolderIds.has(folderId)) {
+                            maps.delete(folderId);
+                            result.removedOrphanMapCount++;
+                        }
+                    });
+                };
                 const folderReq = folders.openCursor();
                 indexReq.onerror = () => tx.abort();
+                indexReq.onsuccess = () => { indexLoaded = true; cleanupOrphanMaps(); };
                 folderReq.onerror = () => tx.abort();
                 folderReq.onsuccess = () => {
                     const cursor = folderReq.result;
