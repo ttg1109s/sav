@@ -102,8 +102,15 @@ const workflowAppBoot = {
         workflowPlaylistRender.hidePlaylistLoading(); // event/workflow/playlist-render.js
 
         // Ẩn preloader full-screen khi Playlist đã thật sự dựng xong — sau mọi bước Scope/Filter/render.
-        window.__appBootStage = 'boot-complete';
+        window.__appBootStage = 'boot-hide-preloader';
         hideAppPreloader(document.documentElement); // core/loading-shield-util.js
+        window.__appBootStage = 'boot-complete';
+        } catch (error) {
+            const failedStage = window.__appBootStage || 'unknown';
+            try { error.__appBootLogged = true; } catch (markError) {}
+            console.error(`[app-boot] Boot thất bại tại stage "${failedStage}".`, error);
+            throw error;
+        }
     },
 
     /** Phòng "Clear All bị gián đoạn" (đóng tab/crash giữa lúc xoá): chạy lại trước khi đọc playlist — chỉ Nguồn Song (cờ
