@@ -177,8 +177,7 @@ và hướng (`setMotionEngineTransitionType()`/`setMotionEngineTransitionDirect
 `core/debug-console.js` là script nội bộ **đầu tiên**: bọc `console.log/warn/error` để Debug Console (Troubleshooting)
 thu được log của mọi file nạp sau. Không phụ thuộc gì.
 
-> `index.html` hiện **không** đăng ký `window.onerror`/`unhandledrejection` toàn cục. Khối bắt lỗi cũ đã gỡ;
-> `core/fatal-error.js` vẫn được nạp ở khối 2.9 nhưng **không còn dòng code nào** (chỉ còn comment).
+> `service/boot-preloader.js` (nạp trong `<head>`) đăng ký bộ bắt `error`/`unhandledrejection` sớm, lưu lỗi trước khi Debug Console sẵn sàng. `core/debug-console.js` drain buffer này vào app Debug Console. `core/fatal-error.js` vẫn là file legacy rỗng; không còn dùng để bắt lỗi boot.
 
 34. `core/debug-console.js`
 
