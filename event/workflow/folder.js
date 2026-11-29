@@ -73,11 +73,9 @@ const workflowFolder = {
      * @param {string} name @param {'song'|'video'|'photo'} type
      * @returns {Promise<{status: 'duplicateName'|'ok', folderId?: string}>} */
     async create(name, type) {
-        const [folderIndex, folderIds, deletedIds] = await Promise.all([getMeta('folderIndex'), getAllFolderKeys(), getMeta('deletedFolderIds')]); // service/db.js
-        const sameTypeFolders = await this._readFolders(pickFolderIndexIdsOfType(folderIndex, type)); // core/file-manager/folder.js
-        if (isFolderNameTaken(sameTypeFolders, name, null)) return { status: 'duplicateName' }; // core — trả trạng thái cho nơi gọi
+        const [folderIds, deletedIds] = await Promise.all([getAllFolderKeys(), getMeta('deletedFolderIds')]); // service/db.js
         const folderId = computeUniqueFolderId(name, type, folderIds, deletedIds); // core/file-manager/folder.js
-        return createFolder(folderId, name, type, folderIndex); // core/file-manager/folder.js
+        return createFolder(folderId, name, type); // core/file-manager/folder.js — DB transaction validates duplicate name/id and writes all stores atomically
     },
 
     /** Đổi tên. Trùng tên với folder KHÁC cùng type -> 'duplicateName'. Đổi được thì badge "đang xem folder" trong ô tìm
@@ -98,11 +96,7 @@ const workflowFolder = {
     /** Xoá folder (dọn `meta.folder` của item, folder_song, record, folderIndex, ghi deletedFolderIds). Folder_song đã mất
      * thì bỏ qua. @param {string} folderId @param {'song'|'video'|'photo'} mediaType */
     async remove(folderId, mediaType) {
-        const [folderMap, folderIndex, deletedIds] = await Promise.all([
-            getFolderSongMap(folderId), getMeta('folderIndex'), getMeta('deletedFolderIds'),
-        ]); // service/db.js
-        if (!folderMap) return; // guard: folder_song không còn
-        await deleteFolder(folderId, mediaType, folderMap, folderIndex, deletedIds); // core/file-manager/folder.js
+        return deleteFolder(folderId, mediaType); // core/file-manager/folder.js — transaction tự đọc và dọn toàn bộ store liên quan
     },
 
     // ============================== Cài đặt folder ==============================
@@ -138,11 +132,8 @@ const workflowFolder = {
      * @param {string[]} keys @param {string} folderId @param {'song'|'video'|'photo'} mediaType
      * @returns {Promise<object|null>} folder_song SAU khi gỡ (null = folder không còn) */
     async removeItems(keys, folderId, mediaType) {
-        const folderMap = await getFolderSongMap(folderId); // service/db.js
-        if (!folderMap) return null; // guard: folder không còn
-        const itemMetas = await Promise.all(keys.map((key) => getMediaMeta(mediaType, key))); // service/db.js
-        await removeSongsFromFolder(itemMetas, folderId, folderMap); // core/file-manager/folder.js
-        return folderMap;
+        const result = await removeSongsFromFolder(keys, folderId, mediaType); // core/file-manager/folder.js — atomic read/update
+        return result.status === 'notFound' ? null : result.map;
     },
 
     /** Đặt mọi folder về rỗng (giữ record) — xoá sạch thư viện ở Storage. */
