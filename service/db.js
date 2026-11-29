@@ -294,6 +294,57 @@
         function deleteFolderRecord(folderId) { return idbKeyval.del(folderId, foldersStore); }
         function getAllFolderKeys() { return idbKeyval.keys(foldersStore); }
 
+        /** Patch folder record without resurrecting a folder deleted between read and write. */
+        function updateFolderRecordAtomic(folderId, patch) {
+            return makeMultiStoreAccessor(['folders'])('readwrite', (tx) => {
+                const store = tx.objectStore('folders');
+                const result = { status: 'notFound', folderId };
+                const req = store.get(folderId);
+                req.onerror = () => tx.abort();
+                req.onsuccess = () => {
+                    if (!req.result) return;
+                    const next = { ...req.result, ...patch };
+                    store.put(next, folderId);
+                    result.status = 'ok';
+                    result.record = next;
+                };
+                return _awaitTx(tx, result);
+            });
+        }
+
+        /** Atomic rename + case-sensitive uniqueness validation within normalized folder type. */
+        function renameFolderAtomic(folderId, newName) {
+            return makeMultiStoreAccessor(['folders'])('readwrite', (tx) => {
+                const store = tx.objectStore('folders');
+                const result = { status: 'notFound', folderId };
+                const recordReq = store.get(folderId);
+                recordReq.onerror = () => tx.abort();
+                recordReq.onsuccess = () => {
+                    const record = recordReq.result;
+                    if (!record) return;
+                    const type = record.type || 'song';
+                    const cursorReq = store.openCursor();
+                    cursorReq.onerror = () => tx.abort();
+                    cursorReq.onsuccess = () => {
+                        const cursor = cursorReq.result;
+                        if (cursor) {
+                            const current = cursor.value;
+                            if (cursor.key !== folderId && (current.type || 'song') === type && current.name === newName) {
+                                result.status = 'duplicateName';
+                                return; // no writes; stop scanning early
+                            }
+                            cursor.continue();
+                            return;
+                        }
+                        store.put({ ...record, name: newName }, folderId);
+                        result.status = 'ok';
+                        result.record = { ...record, name: newName };
+                    };
+                };
+                return _awaitTx(tx, result);
+            });
+        }
+
         function getFolderSongMap(folderId) { return idbKeyval.get(folderId, folderSongStore); }
         function setFolderSongMap(folderId, map) { return idbKeyval.set(folderId, map, folderSongStore); }
         function deleteFolderSongMap(folderId) { return idbKeyval.del(folderId, folderSongStore); }
