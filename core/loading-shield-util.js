@@ -13,6 +13,7 @@
  * core đầu tiên — đặt cạnh db.js).
  */
         const SHIELD_FADE_MS = 200; // khớp duration-200 trong CSS của #loading-shield
+        const LOADING_SHIELD_BUSY = Symbol('loadingShieldBusy'); // sentinel: phân biệt busy với callback trả undefined
 
         async function withLoadingShield(text, fn, display = true) {
             if (appState.get('isShieldBusy')) {
@@ -20,7 +21,7 @@
                 // nghi ngờ bị "kẹt" khoá (ví dụ sau khi quay lại tab trên iOS, xem resetPlayerToIdle()
                 // ở player-controls.js — hàm đó tự giải phóng isShieldBusy để tránh kẹt vĩnh viễn).
                 console.warn(`[loading-shield] Bỏ qua "${text}" vì đang có tác vụ khác dùng shield.`);
-                return;
+                return LOADING_SHIELD_BUSY;
             }
             appState.set('isShieldBusy', true);
 
