@@ -200,6 +200,7 @@ const workflowPlaylist = {
      * dọn player/UI sau khi xoá. @param {string} mediaKey - listener đọc sẵn từ `playlistStore` */
     deleteMediaFromActionMenu(mediaKey) {
         if (!mediaKey) return; // guard: menu không mở
+        if (appState.get('isShieldBusy')) return { status: 'busy' }; // không đóng menu trước khi biết lệnh có thể chạy
         workflowPlaylist.closeActionMenu();
         const { playlistCache, currentKey, isVideoPlayerMode } = appState.get(['playlistCache', 'currentKey', 'isVideoPlayerMode']);
         const plan = resolveMediaDeletePlan(mediaKey, playlistCache.get(mediaKey), currentKey, isVideoPlayerMode, bgVideoElement.paused, audioPlayer.paused); // core/playlist/actions.js
@@ -309,13 +310,16 @@ const workflowPlaylist = {
 
     /** Ứng với 'playlist.playbackError.delete' — xoá bài lỗi trong shield (không báo sau khi xoá). */
     async executePlaybackErrorDelete() {
+        if (appState.get('isShieldBusy')) return { status: 'busy' }; // giữ modal/key để người dùng có thể retry
         const key = this._takePlaybackErrorKey();
         if (!key) return; // guard: không có modal nào mở
-        await withLoadingShield(t('common.loading.deleting'), async () => {
+        const shieldResult = await withLoadingShield(t('common.loading.deleting'), async () => {
             await deleteMediaWithFolderMembership('song', key); // service/db.js — media + folder membership atomic
             workflowListenStats.forget('song', key); // event/workflow/listen-stats.js
             workflowPlaylistOrder.removeKeyFromDisplay(key); // event/workflow/playlist-order.js
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
+        return { status: 'ok' };
     },
 
     /** Ứng với 'playlist.editCover.choose.click' — dropdown nổi (core/dropdown-menu.js, z-127 > modal z-120) neo dưới
@@ -1226,6 +1230,7 @@ const workflowPlaylist = {
         const { selectedMediaKeys, activeMediaSource: mediaType, currentKey } = appState.get(['selectedMediaKeys', 'activeMediaSource', 'currentKey']);
         const keys = Array.from(selectedMediaKeys);
         if (keys.length === 0) return;
+        if (appState.get('isShieldBusy')) return { status: 'busy' }; // không release player trước khi operation được nhận
         await CURRENT_RELEASE_BY_BULK_DELETE[resolveBulkDeleteRelease(keys, currentKey, mediaType)](); // core/playlist/bulk-actions.js — trước khi hiện shield
 
         const deletedKeys = [];
