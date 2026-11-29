@@ -1064,7 +1064,8 @@ const workflowPlaylist = {
         workflowPlaylist.closeActionMenu();
         const { activeMediaSource: mediaType, activePlayListFolder } = appState.get(['activeMediaSource', 'activePlayListFolder']);
         await this._openFolderPickerDrawer(async (folderId) => {
-            await withLoadingShield(t('common.loading.savingInfo'), () => this.addMediaToFolder([key], folderId, mediaType));
+            const shieldResult = await withLoadingShield(t('common.loading.savingInfo'), () => this.addMediaToFolder([key], folderId, mediaType));
+            if (shieldResult === LOADING_SHIELD_BUSY) return;
             await alertModal(tFormat(FOLDER_ADD_SUCCESS_KEY_BY_TYPE[mediaType], { count: 1 }));
         }, { folders: await this._listFoldersForAddPicker(mediaType, activePlayListFolder[mediaType]) });
     },
@@ -1075,7 +1076,8 @@ const workflowPlaylist = {
         const keys = Array.from(selectedMediaKeys);
         if (keys.length === 0) return;
         await this._openFolderPickerDrawer(async (folderId) => {
-            await withLoadingShield(t('common.loading.savingInfo'), () => this.addMediaToFolder(keys, folderId, mediaType));
+            const shieldResult = await withLoadingShield(t('common.loading.savingInfo'), () => this.addMediaToFolder(keys, folderId, mediaType));
+            if (shieldResult === LOADING_SHIELD_BUSY) return;
             this._exitSelectionMode();
             await alertModal(tFormat(FOLDER_ADD_SUCCESS_KEY_BY_TYPE[mediaType], { count: keys.length }));
         }, { folders: await this._listFoldersForAddPicker(mediaType, activePlayListFolder[mediaType]) });
@@ -1330,11 +1332,12 @@ const workflowPlaylist = {
         console.log(`writer: "switchSource", page: "activeMediaSource", content: "${mediaType}"`);
 
         const i18n = MEDIA_SWITCH_I18N[mediaType];
-        await withLoadingShield(t('playlistView.loading.generic'), async () => {
+        const shieldResult = await withLoadingShield(t('playlistView.loading.generic'), async () => {
             const onProgress = (done, total) => setLoadingShieldText(tFormat(i18n.loadingKey, { done, total })); // core/loading-shield-util.js
             await workflowPlaylistScope.applyRememberedScope(appState.get('activePlayListFolder')[mediaType], mediaType, onProgress); // event/workflow/playlist-scope.js
             workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         applyPlaylistSourceChrome(t(i18n.placeholderKey), UPLOAD_ACCEPT_BY_SOURCE[mediaType]); // core/playlist/main.js
         await this._persistPlaylistConfig();
     },
