@@ -414,7 +414,11 @@
                     // Process in input order. Existing position is restored for tombstoned membership.
                     for (let i = 0; i < keys.length; i++) {
                         const meta = metas[i];
-                        if (!meta) { result.missingCount++; continue; }
+                        if (!meta) {
+                            result.missingCount++;
+                            map.list = map.list.map((entry) => entry === keys[i] ? null : entry); // remove ghost membership
+                            continue;
+                        }
                         const folder = { ...(meta.folder || {}) };
                         const hasPosition = folderId in folder;
                         const oldPosition = folder[folderId];
