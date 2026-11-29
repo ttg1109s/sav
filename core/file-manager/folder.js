@@ -194,11 +194,9 @@ function pickFoldersForAddPicker(folders, activeFolderId) {
 // ============================== Ghi ==============================
 
 /**
- * Tạo 1 folder rỗng với `folderId` đã resolve sẵn (computeUniqueFolderId()) — Workflow đã kiểm tên trùng. Tạo xong push id
- * vào `folderIndex[type]`.
+ * Tạo folder. DB transaction xác nhận id/name uniqueness rồi ghi folders, folder_song và folderIndex atomically.
  * @param {string} folderId @param {string} name @param {'song'|'video'|'photo'} type
- * @param {{song: string[], video: string[], photo: string[]}|undefined} folderIndex - meta.folderIndex hiện tại
- * @returns {Promise<{status: 'ok', folderId: string}>}
+ * @returns {Promise<{status: 'ok'|'duplicateId'|'duplicateName', folderId: string}>}
  */
 async function createFolder(folderId, name, type) {
     return createFolderAtomic(folderId, { id: folderId, name, type, isReadOnly: false, applyFilter: true, filterConfig: null }, { list: [], empty: 0 }, type); // service/db.js — atomic 3-store mutation
@@ -211,29 +209,19 @@ async function renameFolder(record, newName) {
 }
 
 /**
- * Xoá 1 folder: dọn `meta.folder[folderId]` trên từng item đang có trong folder -> xoá folder_song -> xoá record folders
- * -> bớt khỏi `folderIndex` (dò cả 3 nhóm) -> ghi vào `deletedFolderIds`. Workflow đọc sẵn dữ liệu rồi truyền vào.
- * @param {string} folderId
- * @param {'song'|'video'|'photo'} mediaType
- * @param {{list: Array<string|null>, empty: number}} folderMap
- * @param {{song: string[], video: string[], photo: string[]}|undefined} folderIndex - meta.folderIndex hiện tại
- * @param {string[]|undefined} deletedIds - meta.deletedFolderIds hiện tại
- * @returns {Promise<{status: 'ok'}>}
+ * Xoá folder atomically; DB scan media metadata của đúng type để dọn cả tham chiếu stale không có trong folder_song.
+ * @param {string} folderId @param {'song'|'video'|'photo'} mediaType
+ * @returns {Promise<{status: 'ok'|'notFound'|'typeMismatch', deletedCount?: number}>}
  */
 async function deleteFolder(folderId, mediaType) {
     return deleteFolderAtomic(folderId, mediaType); // service/db.js — dọn metadata/map/record/index/tombstone trong 1 transaction
 }
 
 /**
- * Thêm nhiều item vào 1 folder. Vị trí của từng item: chưa từng ở folder -> nối cuối `list`; từng bị gỡ (tombstone) ->
- * điền lại đúng vị trí cũ; đang ở trong -> bỏ qua (guard). Tính ngay trong `mutate` của `updateMediaMetaBatch()`
- * (service/db.js — 1 transaction, request chạy đúng thứ tự `itemKeys` nên vị trí nối cuối giữ đúng thứ tự); item không
- * tồn tại tự bị bỏ qua (`notFound`). UI chỉ đưa vào folder cùng type nên không validate type.
- * @param {string[]} itemKeys
- * @param {string} folderId
- * @param {'song'|'video'|'photo'} mediaType
- * @param {{list: Array<string|null>, empty: number}} folderMap - Workflow đã đọc; hàm này SỬA tại chỗ rồi ghi lại
- * @returns {Promise<{status: 'ok', addedCount: number}>}
+ * Thêm nhiều item vào folder atomically trong DB: metadata membership + folder_song map.
+ * Slot tombstone hợp lệ được restore; position stale được repair; key trùng được deduplicate.
+ * @param {string[]} itemKeys @param {string} folderId @param {'song'|'video'|'photo'} mediaType
+ * @returns {Promise<{status: 'ok'|'notFound'|'invalidFolderMap', addedCount?: number, missingCount?: number}>}
  */
 async function addSongsToFolder(itemKeys, folderId, mediaType) {
     const result = await addMediaToFolderAtomic(mediaType, itemKeys, folderId); // service/db.js — metadata + map atomic
@@ -242,10 +230,10 @@ async function addSongsToFolder(itemKeys, folderId, mediaType) {
 }
 
 /**
- * Gỡ nhiều item khỏi 1 folder (tombstone) trong 1 lượt ghi folder_song — không xoá item khỏi thư viện.
- * @param {Array<object|null>} itemMetas - meta của từng item (null = không còn) @param {string} folderId
- * @param {{list: Array<string|null>, empty: number}} folderMap - Workflow đã đọc; SỬA tại chỗ rồi ghi lại
- * @returns {Promise<{status: 'ok', removedCount: number}>}
+ * Gỡ nhiều item khỏi 1 folder atomically. Tombstone map; giữ metadata folder position để re-add có thể restore.
+ * Nếu position stale, tìm lại key trong map và sửa metadata trước khi tombstone.
+ * @param {string[]} itemKeys @param {string} folderId @param {'song'|'video'|'photo'} mediaType
+ * @returns {Promise<{status: 'ok'|'notFound'|'invalidFolderMap', removedCount?: number}>}
  */
 async function removeSongsFromFolder(itemKeys, folderId, mediaType) {
     return removeMediaFromFolderAtomic(mediaType, itemKeys, folderId); // service/db.js — tombstone map atomic với đọc metadata
