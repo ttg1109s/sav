@@ -792,7 +792,7 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                     readInto(blobStoreObj, 'blob');
                     readInto(thumbStoreObj, 'thumbs');
                 });
-            }));
+            });
                 return Promise.all([readPromise, txComplete]).then(([records]) => records);
             });
         }
@@ -844,7 +844,7 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                         cursor.continue();
                     };
                 };
-            }));
+            });
                 return Promise.all([readPromise, txComplete]).then(([records]) => records);
             });
         }
@@ -1083,8 +1083,13 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                 let indexLoaded = false;
                 const cleanupOrphanMaps = () => {
                     if (!cursorDone || !indexLoaded) return;
-                    cursorDone = true;
-                    cleanupOrphanMaps();
+                    const index = indexReq.result || {};
+                    (index[type] || []).forEach((folderId) => {
+                        if (!seenFolderIds.has(folderId)) {
+                            maps.delete(folderId);
+                            result.removedOrphanMapCount++;
+                        }
+                    });
                 };
                 const folderReq = folders.openCursor();
                 indexReq.onerror = () => tx.abort();
@@ -1101,19 +1106,13 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                         cursor.continue();
                         return;
                     }
-                    const index = indexReq.result || {};
-                    (index[type] || []).forEach((folderId) => {
-                        if (!seenFolderIds.has(folderId)) {
-                            maps.delete(folderId);
-                            result.removedOrphanMapCount++;
-                        }
-                    });
+                    cursorDone = true;
+                    cleanupOrphanMaps();
                 };
                 return _awaitTx(tx, result);
             });
         }
 
-        /** Xoá TOÀN BỘ media của 1 loại (cả 3 store) trong 1 transaction. */
         function clearAllMediaOfType(type) {
             const names = MEDIA_STORES_BY_TYPE[type];
             return _mediaTxByType[type]('readwrite', (tx) => {
