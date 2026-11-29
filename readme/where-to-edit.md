@@ -51,7 +51,7 @@ nơi gắn listener. Tên cụm = tên file: `event/listener/<cụm>.js`, `event
 | Preloader lúc mở app | Theme + lưới an toàn: `service/boot-preloader.js` (trong `<head>`); giao diện: khối `<style>` + `#app-preloader` đầu `<body>` của `index.html`; ẩn: `hideAppPreloader()` (`core/loading-shield-util.js`) gọi từ `event/workflow/app-boot.js`; nền Morphin ghi sẵn cho lần mở sau: `_mirrorBootBackdrop()` (`event/workflow/ui-theme.js`) |
 | Panel "đang làm" (placeholder) | `core/placeholder-panel.js`; cụm `placeholderPanels` |
 | Debug console, Perf HUD | `components/debug-console-drawer.js`, `core/debug-console.js`; `components/perf-hud.js`, `core/perf-hud.js`, `core/perf-hud-ui.js`, cụm `perfHud` |
-| Lỗi khởi động | `core/fatal-error.js` — chỉ còn comment; `index.html` chưa có handler `error`/`unhandledrejection` toàn cục ([changelog/v13.md](./changelog/v13.md) mục 7) |
+| Lỗi khởi động / loader watchdog | `service/boot-preloader.js` (bắt lỗi sớm + watchdog có stage), `core/debug-console.js` (đưa lỗi sớm vào Debug Console), `event/workflow/app-boot.js` (stage + log lỗi boot) |
 
 ## 3. Playlist và File Manager
 
