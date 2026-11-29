@@ -370,8 +370,9 @@
                         folder[folderId] = position;
                         map.list[position] = keys[i];
                         if (hasPosition) {
-                            const emptyCount = Number.isInteger(map.empty) ? map.empty : map.list.filter((entry) => entry == null).length;
-                            map.empty = Math.max(0, emptyCount - 1);
+                            map.empty = Number.isInteger(map.empty)
+                                ? Math.max(0, map.empty - 1)
+                                : map.list.filter((entry) => entry == null).length;
                         }
                         mediaStore.put({ ...meta, folder }, keys[i]);
                         result.addedCount++;
@@ -414,8 +415,9 @@
                         const pos = meta.folder[folderId];
                         if (map.list[pos] == null) continue;
                         map.list[pos] = null;
-                        const emptyCount = Number.isInteger(map.empty) ? map.empty : map.list.filter((entry) => entry == null).length;
-                        map.empty = emptyCount + 1;
+                        map.empty = Number.isInteger(map.empty)
+                            ? map.empty + 1
+                            : map.list.filter((entry) => entry == null).length;
                         result.removedCount++;
                     }
                     mapStore.put(map, folderId);
