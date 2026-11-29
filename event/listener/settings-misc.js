@@ -1,5 +1,5 @@
 /**
- * event/listener/settings-misc.js — TẤT CẢ listener TĨNH của cụm "settingsMisc" (debugConsole + appRecovery) — gộp
+ * event/listener/settings-misc.js — shortcut nổi Debug Console — TẤT CẢ listener TĨNH của cụm "settingsMisc" (debugConsole + appRecovery) — gộp
  * vì mỗi nhánh quá nhỏ để xứng đáng 1 listener riêng (xem ghi chú đầu router/settings-misc.js).
  *
  * QUY TẮC (ẩn dụ "người gửi thư"):
@@ -15,6 +15,13 @@
 // (xem TPL_LOADING_SHIELD, components/loading-shield.js + workflowSettingsMisc.forceOpenDebugConsole()).
 if (btnLoadingShieldDebug) {
     btnLoadingShieldDebug.addEventListener('click', () => {
+        eventBus.send({ router: 'settingsMisc', type: 'settingsMisc.debugConsole.forceOpen', payload: {} });
+    });
+}
+
+// Shortcut nổi độc lập khỏi Settings/Troubleshooting — mở Debug Console ngay.
+if (btnDebugConsoleShortcut) {
+    btnDebugConsoleShortcut.addEventListener('click', () => {
         eventBus.send({ router: 'settingsMisc', type: 'settingsMisc.debugConsole.forceOpen', payload: {} });
     });
 }
