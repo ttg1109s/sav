@@ -40,9 +40,41 @@
         }
     } catch (e) { /* localStorage bị chặn — giữ Light mặc định */ }
 
+    // Early boot diagnostics: chạy trước Debug Console và mọi script app.
+    // Giữ lỗi thật (message/stack/source/line) trong RAM cho Debug Console nhận khi nó được nạp.
+    var earlyDiagnostics = window.__appBootDiagnostics || (window.__appBootDiagnostics = []);
+    function formatEarlyError(label, error, extra) {
+        var detail = label + ': ';
+        if (error && error.stack) detail += error.stack;
+        else if (error && error.message) detail += error.name ? error.name + ': ' + error.message : error.message;
+        else detail += String(error);
+        if (extra) detail += '\\n' + extra;
+        return detail;
+    }
+    window.__captureAppBootDiagnostic = function (label, error, extra) {
+        var text = formatEarlyError(label, error, extra);
+        if (window.__appBootDebugReady && console && console.error) {
+            console.error(text);
+        } else {
+            earlyDiagnostics.push({ level: 'error', text: text, time: Date.now() });
+            if (earlyDiagnostics.length > 100) earlyDiagnostics.shift();
+        }
+        return text;
+    };
+    window.addEventListener('error', function (event) {
+        var extra = event.filename ? event.filename + ':' + (event.lineno || 0) + ':' + (event.colno || 0) : '';
+        window.__captureAppBootDiagnostic('[boot-runtime-error]', event.error || event.message, extra);
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason;
+        window.__captureAppBootDiagnostic('[boot-unhandled-rejection]', reason, reason && reason.stack ? '' : 'Promise rejection reason');
+    });
+
     setTimeout(function () {
         if (rootEl.classList.contains('app-preloader-hidden')) return;
-        console.warn('[preloader] Boot chưa xong sau 10s — tự ẩn preloader (lưới an toàn), có thể do lỗi JS trong lúc boot.');
+        var stage = window.__appBootStage || 'script-loading / boot-stage-not-reported';
+        var diagnostic = '[boot-watchdog] Boot vượt quá 10 giây; preloader tự ẩn để tránh kẹt màn hình. Stage cuối: ' + stage + '. Xem các lỗi [boot-runtime-error]/[boot-unhandled-rejection] phía trên trong Debug Console.';
+        window.__captureAppBootDiagnostic('[boot-watchdog-timeout]', new Error(diagnostic));
         rootEl.classList.add('app-preloader-hidden');
     }, 10000);
 })();
