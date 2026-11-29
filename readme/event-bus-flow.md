@@ -61,7 +61,7 @@ Ví dụ đã áp dụng: Playlist selection menu dùng `sendCommand()` + Router
 
 DOM (`click`/`change`/`input`...), `tab`/`window` lifecycle (`visibilitychange`/`pagehide`/
 `beforeunload`...), hoặc nguồn khác (`audioPlayer` media events). Chỉ làm 1 việc: đăng ký sự kiện
-+ gọi `eventBus.send({ router, type, payload })`. KHÔNG chứa logic nghiệp vụ, KHÔNG đọc `appState`,
++ gọi `eventBus.send({ router, type, payload })` cho event, hoặc `await eventBus.sendCommand({ router, type, payload })` cho command cần kết quả. KHÔNG chứa logic nghiệp vụ, KHÔNG đọc `appState`,
 KHÔNG sửa DOM, KHÔNG gọi Core/Workflow (đó là việc của Block/Router/Workflow phía sau).
 
 **Ủy quyền (delegation) là hợp lệ:** 1 listener gắn trên phần tử cha, dùng `closest()` hoặc bảng tuyến
@@ -70,7 +70,7 @@ Khác với gọi trực tiếp ở chỗ số lệnh gắn ít hơn và phần 
 callback vẫn chỉ là `send`.
 
 Listener cũng có thể nằm trong hàm `wire*()` của file core `-ui.js` (DOM dựng động — xem Rule 5a,
-[core-function-conventions.md](./core-function-conventions.md)): callback chỉ `eventBus.send`, gom cuối hàm.
+[core-function-conventions.md](./core-function-conventions.md)): callback chỉ `eventBus.send` (event) hoặc `eventBus.sendCommand` (command cần await), gom cuối hàm.
 
 **Vòng lặp `raf` — trường hợp riêng, ngoài Listener→Router:** `event/workflow/visualizer-render.js` và
 `event/workflow/audio-analysis.js` tự đăng ký task `taskManager` mode `raf` (`service/task-manager.js`) và tự
