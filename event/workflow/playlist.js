@@ -1263,7 +1263,7 @@ const workflowPlaylist = {
         }
         if (failedKeys.length) {
             await alertModal(tFormat('playlistView.selection.deleteSuccess', { count: deletedKeys.length }));
-            await alertModal(tFormat('common.upload.failedList', { n: failedFilenames.length, list: renderUploadFailedListHtml(failedFilenames.map(filename => ({ filename, reason: 'deleteFailed' }))) }));
+            await alertModal(tFormat('common.upload.failedList', { n: failedFilenames.length, list: renderUploadFailedListHtml(failedFilenames.map(filename => ({ filename, reason: 'Không thể xoá' }))) }));
             console.warn('[deleteSelectedMedia] Các key xoá thất bại:', failedKeys);
         } else {
             await alertModal(tFormat('playlistView.selection.deleteSuccess', { count: deletedKeys.length }));
