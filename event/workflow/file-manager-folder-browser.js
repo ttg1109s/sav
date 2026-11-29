@@ -246,20 +246,26 @@ const workflowFileManagerFolderBrowser = {
 
     /** 'fileManagerFolderBrowser.properties.readOnly.change'. */
     async changeReadOnlyFromProperties(folderId, mediaType, enabled) {
-        await workflowFolder.writeSetting(folderId, 'readOnly', enabled); // event/workflow/folder.js
+        const result = await workflowFolder.writeSetting(folderId, 'readOnly', enabled); // event/workflow/folder.js
+        if (result.status !== 'ok') return result;
         this._syncActiveFolderReadOnly(folderId, mediaType, enabled);
+        return result;
     },
 
     /** 'fileManagerFolderBrowser.properties.hidden.change' — view "Tất cả" đang hiện thì nạp lại ngay. */
     async changeHiddenFromProperties(folderId, mediaType, enabled) {
-        await workflowFolder.writeSetting(folderId, 'hidden', enabled); // event/workflow/folder.js
+        const result = await workflowFolder.writeSetting(folderId, 'hidden', enabled); // event/workflow/folder.js
+        if (result.status !== 'ok') return result;
         await this._reloadAllViewIfShowing(mediaType);
+        return result;
     },
 
     /** 'fileManagerFolderBrowser.properties.applyFilter.change' — folder đang là Scope thì áp lại ngay. */
     async changeApplyFilterFromProperties(folderId, mediaType, enabled) {
-        await workflowFolder.writeSetting(folderId, 'applyFilter', enabled); // event/workflow/folder.js
+        const result = await workflowFolder.writeSetting(folderId, 'applyFilter', enabled); // event/workflow/folder.js
+        if (result.status !== 'ok') return result;
         await this._reapplyScopeIfActive(folderId, mediaType);
+        return result;
     },
 
     /** Folder này có đang là Scope của Nguồn đang hiển thị không. */
@@ -341,8 +347,10 @@ const workflowFileManagerFolderBrowser = {
     async applyFolderFilterEdit() {
         const folderId = this._filterEditFolderId, mediaType = this._filterEditMediaType;
         if (!folderId) return; // guard: đã rời màn
-        await workflowFolder.writeSetting(folderId, 'filterConfig', this._filterEditDraft); // event/workflow/folder.js
+        const result = await workflowFolder.writeSetting(folderId, 'filterConfig', this._filterEditDraft); // event/workflow/folder.js
+        if (result.status !== 'ok') return result;
         await this._reapplyScopeIfActive(folderId, mediaType);
+        return result;
     },
 
     /** 'fileManagerFolderBrowser.filterEdit.field.change' — chỉ sửa draft RAM + DOM tại chỗ (không vẽ lại, giữ focus). */
