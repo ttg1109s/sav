@@ -144,6 +144,8 @@ function wireAppSettingsPlaylist(bodyEl) {
     const driveScanBtn = bodyEl.querySelector('#setting-playlist-drive-scan');
     const sortBtn = bodyEl.querySelector('#setting-open-playlist-sort');
     const filterBtn = bodyEl.querySelector('#setting-open-playlist-filter');
+    const drivePanel = bodyEl.querySelector('#setting-playlist-drive-panel');
+    if (drivePanel) drivePanel.classList.toggle('hidden', !providerSelect || providerSelect.value !== 'drive');
 
     // --- addEventListener: gom cuối hàm (Rule 5a) ---
     if (mediaTypeSelect) mediaTypeSelect.addEventListener('change', (e) => eventBus.send({ router: 'playlist', type: 'playlist.mediaSource.change', payload: { source: e.target.value } }));
