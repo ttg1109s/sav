@@ -49,6 +49,14 @@ nhánh riêng — mọi rẽ nhánh theo state trong case đều đi qua `Virtua
 | **Block** (`event/block.js` + `bus.js`) | Trước khi vào Router | Có (đọc để quyết định chặn) | boolean — chặn hẳn hoặc không | **KHÔNG** — chỉ chặn/không chặn, không chọn đích |
 | **`VirtualMachineState`** | Trong 1 case (hoặc trong Workflow, mục 7a) | KHÔNG (nơi gọi tự đọc, truyền `state` sẵn vào rule) | gọi 0..N callback | Có — 1 rule khớp (đơn đích) hay nhiều rule khớp (đa đích) đều cùng 1 API |
 
+## Event vs Command — hai contract khác nhau
+
+- `eventBus.send(msg)`: Event fire-and-forget, giữ semantics hiện tại. Caller không chờ Router/Workflow và không nhận execution result.
+- `eventBus.sendCommand(msg)`: Command async dành cho thao tác mà caller cần chờ. Trả `{status:'blocked'}`, `{status:'routerNotFound'}`, hoặc `{status:'completed', value}`. Handler có thể trả Promise; lỗi handler propagate lên caller để caller xử lý. Không biến mọi event thành command.
+- Command phải được Router trả tiếp kết quả từ Workflow/Core; nếu Router không return Promise/value thì command chỉ xác nhận handler đã trả, không đảm bảo nghiệp vụ hoàn tất.
+
+Ví dụ đã áp dụng: Playlist selection menu dùng `sendCommand()` + Router `VirtualMachineState.runAsync()`, Listener bắt lỗi và log. Các event còn lại vẫn dùng `send()`.
+
 ## 1. Listener — nguồn trigger
 
 DOM (`click`/`change`/`input`...), `tab`/`window` lifecycle (`visibilitychange`/`pagehide`/
