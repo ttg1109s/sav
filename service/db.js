@@ -566,31 +566,37 @@
          */
         function deleteMediaWithFolderMembership(type, key) {
             const names = MEDIA_STORES_BY_TYPE[type];
-            return makeMultiStoreAccessor([...Object.values(names), 'folder_song'])('readwrite', (tx) => {
+            return makeMultiStoreAccessor([...Object.values(names), 'folders', 'folder_song'])('readwrite', (tx) => {
                 const metaStore = tx.objectStore(names.meta);
+                const foldersStore = tx.objectStore('folders');
                 const folderStore = tx.objectStore('folder_song');
                 const result = { status: 'notFound', key };
                 const metaReq = metaStore.get(key);
                 metaReq.onerror = () => tx.abort();
                 metaReq.onsuccess = () => {
                     if (metaReq.result) result.status = 'deleted';
-                    // Scan every folder map, not only meta.folder pointers: this also repairs ghost
-                    // memberships left by legacy/partial failures or stale metadata.
-                    const cursorReq = folderStore.openCursor();
+                    // Scan folder records and maps for this media type only. Media keys can collide
+                    // across Song/Video/Photo, so a map-only scan would remove unrelated memberships.
+                    const cursorReq = foldersStore.openCursor();
                     cursorReq.onerror = () => tx.abort();
                     cursorReq.onsuccess = () => {
                         const cursor = cursorReq.result;
-                        if (cursor) {
-                            const folderMap = cursor.value;
-                            if (Array.isArray(folderMap.list) && folderMap.list.includes(key)) {
-                                folderMap.list = folderMap.list.map((entry) => entry === key ? null : entry);
-                                folderMap.empty = folderMap.list.filter((entry) => entry == null).length;
-                                cursor.update(folderMap);
-                            }
-                            cursor.continue();
+                        if (!cursor) {
+                            Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
                             return;
                         }
-                        Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
+                        if ((cursor.value.type || 'song') !== type) { cursor.continue(); return; }
+                        const mapReq = folderStore.get(cursor.key);
+                        mapReq.onerror = () => tx.abort();
+                        mapReq.onsuccess = () => {
+                            const folderMap = mapReq.result;
+                            if (folderMap && Array.isArray(folderMap.list) && folderMap.list.includes(key)) {
+                                folderMap.list = folderMap.list.map((entry) => entry === key ? null : entry);
+                                folderMap.empty = folderMap.list.filter((entry) => entry == null).length;
+                                folderStore.put(folderMap, cursor.key);
+                            }
+                            cursor.continue();
+                        };
                     };
                 };
                 return _awaitTx(tx, result);
