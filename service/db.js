@@ -879,6 +879,53 @@
             });
         }
 
+        /**
+         * Xoá media + tombstone folder membership trong cùng transaction.
+         * Tránh ghost keys nếu folder cleanup thành công nhưng delete media fail (hoặc ngược lại).
+         */
+        function deleteMediaWithFolderMembership(type, key) {
+            const names = MEDIA_STORES_BY_TYPE[type];
+            return makeMultiStoreAccessor([...Object.values(names), 'folder_song'])('readwrite', (tx) => {
+                const metaStore = tx.objectStore(names.meta);
+                const folderStore = tx.objectStore('folder_song');
+                const result = { status: 'notFound', key };
+                const metaReq = metaStore.get(key);
+                metaReq.onerror = () => tx.abort();
+                metaReq.onsuccess = () => {
+                    const current = metaReq.result;
+                    if (current) result.status = 'deleted';
+                    const folderIds = current && current.folder ? Object.keys(current.folder) : [];
+                    const maps = new Array(folderIds.length);
+                    if (!folderIds.length) {
+                        Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
+                        return;
+                    }
+                    let pending = folderIds.length;
+                    folderIds.forEach((folderId, index) => {
+                        const req = folderStore.get(folderId);
+                        req.onerror = () => tx.abort();
+                        req.onsuccess = () => {
+                            const map = req.result;
+                            maps[index] = map;
+                            if (--pending !== 0) return;
+                            folderIds.forEach((id, i) => {
+                                const folderMap = maps[i];
+                                if (!folderMap) return; // folder đã bị xoá, metadata media stale
+                                const pos = current.folder[id];
+                                if (folderMap.list[pos] == null) return; // đã tombstone
+                                folderMap.list[pos] = null;
+                                const emptyCount = Number.isInteger(folderMap.empty) ? folderMap.empty : folderMap.list.filter((entry) => entry == null).length - 1;
+                                folderMap.empty = emptyCount + 1;
+                                folderStore.put(folderMap, id);
+                            });
+                            Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
+                        };
+                    });
+                };
+                return _awaitTx(tx, result);
+            });
+        }
+
         /** Xoá TOÀN BỘ media của 1 loại (cả 3 store) trong 1 transaction. */
         function clearAllMediaOfType(type) {
             const names = MEDIA_STORES_BY_TYPE[type];
