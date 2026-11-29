@@ -308,7 +308,7 @@ const routerPlaylist = (() => {
             }
 
             case 'playlist.drive.connect.click': {
-                workflowPlaylist.driveConnectStatus();
+                workflowPlaylist.driveConnectStatus(msg.payload.clientId);
                 break;
             }
 
