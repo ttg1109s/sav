@@ -446,8 +446,7 @@ const workflowFileManagerStorage = {
     /** Gỡ khỏi mọi folder TRƯỚC (không để key "ma" — upload lại cùng tên sẽ nhân đôi trong folder) rồi xoá record.
      * @returns {Promise<string[]>} key đã xoá */
     async _deleteBrokenOfType(mediaType, results, skipKey) {
-        await workflowFolder.removeKeysFromAllFolders(mediaType, pickDeletableBrokenKeys(results, skipKey)); // core/storage-manager.js + event/workflow/folder.js
-        return deleteCorruptedMediaRecords(mediaType, results, skipKey); // core/storage-manager.js
+        return deleteCorruptedMediaRecords(mediaType, results, skipKey); // core/storage-manager.js — deletion transaction also removes folder memberships
     },
 
     /** Ứng với 'fileManagerStorage.fixBroken.confirm' nhánh sửa / 'videoThumb.fix' — Router đã lọc chỉ còn `fixable:true`
