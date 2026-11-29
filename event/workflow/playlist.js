@@ -942,7 +942,7 @@ const workflowPlaylist = {
 
         let failedCount = 0;
         let zipParts;
-        await withLoadingShield(t('common.storage.zippingStart'), async () => {
+        const shieldResult = await withLoadingShield(t('common.storage.zippingStart'), async () => {
             const entries = [];
             for (const key of keys) {
                 const record = await getSongRecord(key); // service/db.js
@@ -957,6 +957,7 @@ const workflowPlaylist = {
             }
             zipParts = await workflowZipDownload.compressInParts(entries, t('playlistView.selection.exportZipFilename')); // event/workflow/zip-download.js
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
 
         this._exitSelectionMode();
         // Tải qua modal "File đã sẵn sàng" (nút trong modal có user-activation mới — PWA iOS không mở Quick Look).
@@ -972,10 +973,11 @@ const workflowPlaylist = {
 
         let zipParts;
         let entries;
-        await withLoadingShield(t('common.storage.zippingStart'), async () => {
+        const shieldResult = await withLoadingShield(t('common.storage.zippingStart'), async () => {
             entries = await workflowZipDownload.collectEntries(mediaType, keys); // event/workflow/zip-download.js
             zipParts = await workflowZipDownload.compressInParts(entries, t(zipNameKey));
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
 
         this._exitSelectionMode();
         await workflowZipDownload.deliver(zipParts); // event/workflow/zip-download.js — tự dọn file tạm OPFS
@@ -1011,7 +1013,8 @@ const workflowPlaylist = {
      * @param {function(string): Promise<object|undefined>} readRecord - getVideoRecord / getImageRecord (service/db.js) */
     async _exportOriginalFile(readRecord, key) {
         let record = null;
-        await withLoadingShield(t('common.loading.exportingFile'), async () => { record = await readRecord(key); });
+        const shieldResult = await withLoadingShield(t('common.loading.exportingFile'), async () => { record = await readRecord(key); });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         if (!record) { await alertModal(t('common.export.notFound')); return; }
         await workflowZipDownload.promptSingle(record.blob, record.filename); // event/workflow/zip-download.js
     },
