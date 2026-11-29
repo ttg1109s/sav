@@ -235,8 +235,10 @@
          */
         function resolveStorageActionReport(downloadEnabled, deleteEnabled, results) {
             const zipError = results.find((r) => r && r.status === 'zipError');
+            const busy = results.some((r) => r && r.status === 'busy');
             const notAllDownloaded = results.some((r) => r && r.status === 'cancelled');
-            const kind = downloadEnabled && zipError ? 'zipError'
+            const kind = busy ? 'busy'
+                : downloadEnabled && zipError ? 'zipError'
                 : downloadEnabled && deleteEnabled && notAllDownloaded ? 'notAllDownloaded'
                 : downloadEnabled && deleteEnabled ? 'downloadAndDelete'
                 : downloadEnabled ? 'downloadOnly'
