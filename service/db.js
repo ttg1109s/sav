@@ -365,8 +365,11 @@
                         if (!meta) { result.missingCount++; continue; }
                         const folder = { ...(meta.folder || {}) };
                         const hasPosition = folderId in folder;
-                        if (hasPosition && map.list[folder[folderId]] != null) continue;
-                        const position = hasPosition ? folder[folderId] : map.list.length;
+                        const oldPosition = folder[folderId];
+                        const validPosition = Number.isInteger(oldPosition) && oldPosition >= 0 && oldPosition < map.list.length;
+                        if (hasPosition && validPosition && map.list[oldPosition] === keys[i]) continue;
+                        const restorePosition = hasPosition && validPosition && map.list[oldPosition] === null;
+                        const position = restorePosition ? oldPosition : map.list.length;
                         folder[folderId] = position;
                         map.list[position] = keys[i];
                         mediaStore.put({ ...meta, folder }, keys[i]);
@@ -406,13 +409,23 @@
                     const map = mapReq.result;
                     if (!map || !folderReq.result) { result.status = 'notFound'; return; }
                     if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return; }
-                    for (const meta of metas) {
-                        if (!meta || !meta.folder || !(folderId in meta.folder)) continue;
-                        const pos = meta.folder[folderId];
-                        if (map.list[pos] == null) continue;
-                        map.list[pos] = null;
+                    keys.forEach((key, index) => {
+                        const meta = metas[index];
+                        if (!meta) return;
+                        const folder = { ...(meta.folder || {}) };
+                        const oldPosition = folder[folderId];
+                        const validPosition = Number.isInteger(oldPosition) && oldPosition >= 0 && oldPosition < map.list.length;
+                        const positions = validPosition && map.list[oldPosition] === key
+                            ? [oldPosition]
+                            : map.list.reduce((acc, entry, pos) => { if (entry === key) acc.push(pos); return acc; }, []);
+                        if (!positions.length) return;
+                        if (!validPosition || map.list[oldPosition] !== key) {
+                            folder[folderId] = positions[0]; // sửa stale position để re-add có thể khôi phục đúng slot
+                            mediaStore.put({ ...meta, folder }, key);
+                        }
+                        positions.forEach((pos) => { map.list[pos] = null; });
                         result.removedCount++;
-                    }
+                    });
                     map.empty = map.list.filter((entry) => entry == null).length;
                     mapStore.put(map, folderId);
                     result.map = map;
@@ -924,11 +937,14 @@
                             folderIds.forEach((id, i) => {
                                 const folderMap = maps[i];
                                 if (!folderMap) return; // folder đã bị xoá, metadata media stale
+                                if (!Array.isArray(folderMap.list)) { tx.abort(); return; }
                                 const pos = current.folder[id];
-                                if (folderMap.list[pos] == null) return; // đã tombstone
-                                folderMap.list[pos] = null;
-                                const emptyCount = Number.isInteger(folderMap.empty) ? folderMap.empty : folderMap.list.filter((entry) => entry == null).length - 1;
-                                folderMap.empty = emptyCount + 1;
+                                const positions = Number.isInteger(pos) && pos >= 0 && pos < folderMap.list.length && folderMap.list[pos] === key
+                                    ? [pos]
+                                    : folderMap.list.reduce((acc, entry, index) => { if (entry === key) acc.push(index); return acc; }, []);
+                                if (!positions.length) return; // đã tombstone hoặc map stale
+                                positions.forEach((index) => { folderMap.list[index] = null; });
+                                folderMap.empty = folderMap.list.filter((entry) => entry == null).length;
                                 folderStore.put(folderMap, id);
                             });
                             Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
