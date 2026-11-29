@@ -377,13 +377,12 @@ const routerPlaylist = (() => {
             case 'playlist.selection.moreMenu.select': {
                 const { action } = msg.payload;
                 closeSelectionMoreMenu(); // đóng menu trước khi chạy hành động
-                // 4 hành động loại trừ nhau (data-menu-action, components/playlist-view.js) -> VirtualMachineState.
-                VirtualMachineState.run([
+                // Command path: chờ Workflow hoàn tất. runAsync giữ nguyên cơ chế state-based routing.
+                return VirtualMachineState.runAsync([
                     { state: action, operation: '===', value: 'play', callback: () => workflowPlaylist.playSelectedSongs() },
-                    { state: action, operation: '===', value: 'export', callback: () => {
-                        // Lồng VirtualMachineState theo activeMediaSource: Song / Video / Photo — 3 nhánh loại trừ nhau.
+                    { state: action, operation: '===', value: 'export', callback: async () => {
                         const mediaSource = appState.get('activeMediaSource');
-                        VirtualMachineState.run([
+                        return VirtualMachineState.runAsync([
                             { state: mediaSource, operation: '===', value: 'video', callback: () => workflowPlaylist.exportSelectedVideosZip() },
                             { state: mediaSource, operation: '===', value: 'photo', callback: () => workflowPlaylist.exportSelectedImagesZip() },
                             { state: mediaSource, operation: 'notIn', value: ['video', 'photo'], callback: () => workflowPlaylist.exportSelectedSongsZip() },
@@ -394,7 +393,6 @@ const routerPlaylist = (() => {
                     // Chỉ hiện khi đang Scope 1 folder (xem 'playlist.selection.moreMenu.open') — không cần guard lại.
                     { state: action, operation: '===', value: 'removeFromFolder', callback: () => workflowPlaylist.removeSelectedSongsFromFolder() },
                 ]);
-                break;
             }
 
             default:
