@@ -137,13 +137,19 @@ function wireAppSettingsRecorder(bodyEl) {
 
 /** Màn Playlist — 2 select Nguồn/Kiểu xem (msg.type của cụm "playlist") + 2 nút mở Sắp xếp / danh sách preset Filter. */
 function wireAppSettingsPlaylist(bodyEl) {
-    const mediaSourceSelect = bodyEl.querySelector('#setting-playlist-media-source');
+    const mediaTypeSelect = bodyEl.querySelector('#setting-playlist-media-source');
+    const providerSelect = bodyEl.querySelector('#setting-playlist-source-provider');
     const viewModeSelect = bodyEl.querySelector('#setting-playlist-view-mode');
+    const driveConnectBtn = bodyEl.querySelector('#setting-playlist-drive-connect');
+    const driveScanBtn = bodyEl.querySelector('#setting-playlist-drive-scan');
     const sortBtn = bodyEl.querySelector('#setting-open-playlist-sort');
     const filterBtn = bodyEl.querySelector('#setting-open-playlist-filter');
 
     // --- addEventListener: gom cuối hàm (Rule 5a) ---
-    if (mediaSourceSelect) mediaSourceSelect.addEventListener('change', (e) => eventBus.send({ router: 'playlist', type: 'playlist.mediaSource.change', payload: { source: e.target.value } }));
+    if (mediaTypeSelect) mediaTypeSelect.addEventListener('change', (e) => eventBus.send({ router: 'playlist', type: 'playlist.mediaSource.change', payload: { source: e.target.value } }));
+    if (providerSelect) providerSelect.addEventListener('change', (e) => eventBus.send({ router: 'playlist', type: 'playlist.sourceProvider.change', payload: { provider: e.target.value } }));
+    if (driveConnectBtn) driveConnectBtn.addEventListener('click', () => eventBus.send({ router: 'playlist', type: 'playlist.drive.connect.click', payload: {} }));
+    if (driveScanBtn) driveScanBtn.addEventListener('click', () => eventBus.send({ router: 'playlist', type: 'playlist.drive.scan.click', payload: {} }));
     if (viewModeSelect) viewModeSelect.addEventListener('change', (e) => eventBus.send({ router: 'playlist', type: 'playlist.viewMode.change', payload: { mode: e.target.value } }));
     if (sortBtn) sortBtn.addEventListener('click', () => eventBus.send({ router: 'appSettings', type: 'appSettings.nav.click', payload: { key: 'playlistSort' } }));
     if (filterBtn) filterBtn.addEventListener('click', () => eventBus.send({ router: 'playlistFilterPresets', type: 'playlistFilterPresets.openManage.click', payload: {} }));
