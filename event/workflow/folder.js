@@ -125,11 +125,6 @@ const workflowFolder = {
         return result.status === 'notFound' ? null : result.map;
     },
 
-    /** Đặt mọi folder về rỗng (giữ record) — xoá sạch thư viện ở Storage. */
-    async clearAllItems() {
-        await clearAllFolderSongData(await getAllFolderKeys()); // core/file-manager/folder.js + service/db.js
-    },
-
     // ============================== Chạm / giữ tay tile ==============================
 
     _tileHoldFired: false,
