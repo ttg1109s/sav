@@ -230,26 +230,44 @@ const workflowSubtitleEditor = {
         const time = Math.max(0, Math.min(duration, absolutePx / pxPerSec));
         const wasPlaying = appState.get('_wavesurfer').isPlaying();
         this._updateCurrentTimeDisplay(time); // cập nhật hiển thị ngay (lạc quan) — 'timeupdate' sẽ tự sửa lại nếu lượt seek đầu bị lỡ
-        this._seekWithRetry(time, 3, () => {
-            if (wasPlaying && !appState.get('_wavesurfer').isPlaying()) appState.get('_wavesurfer').play();
+        this._seekWithRetry(time, 3, (success) => {
+            if (!success) {
+                const current = appState.get('_wavesurfer');
+                if (current) this._updateCurrentTimeDisplay(current.getCurrentTime());
+                console.warn('[subtitle-editor] Seek click không đạt vị trí yêu cầu sau retry.');
+                return;
+            }
+            if (wasPlaying && appState.get('_wavesurfer') && !appState.get('_wavesurfer').isPlaying()) appState.get('_wavesurfer').play();
         });
     },
 
     /** Seek tới `time`, xác minh thật (đọc lại getCurrentTime() sau 1 khoảng ngắn) — chưa khớp
      * (lệch > 150ms) thì tự thử lại tối đa `attemptsLeft` lần. Dùng chung cho seekFromClick() và
      * _playRangeAndStop() — cùng 1 lớp bug gốc (xem seekFromClick()), cùng 1 cách né. */
+    _seekGeneration: 0,
+
     _seekWithRetry(time, attemptsLeft, onSeeked) {
-        if (!appState.get('_wavesurfer')) return;
-        appState.get('_wavesurfer').setTime(time);
-        taskManager.once(() => {
-            if (!appState.get('_wavesurfer')) return;
-            const matched = Math.abs(appState.get('_wavesurfer').getCurrentTime() - time) <= 0.15;
-            if (matched || attemptsLeft <= 0) {
-                if (onSeeked) onSeeked();
-            } else {
-                this._seekWithRetry(time, attemptsLeft - 1, onSeeked);
-            }
-        }, 80);
+        const wavesurfer = appState.get('_wavesurfer');
+        if (!wavesurfer) { if (onSeeked) onSeeked(false); return; }
+        const generation = ++this._seekGeneration;
+        const attempt = (remaining) => {
+            const current = appState.get('_wavesurfer');
+            if (!current || generation !== this._seekGeneration) return;
+            current.setTime(time);
+            taskManager.once(() => {
+                const active = appState.get('_wavesurfer');
+                if (!active || generation !== this._seekGeneration) return;
+                const matched = Math.abs(active.getCurrentTime() - time) <= 0.15;
+                if (matched) {
+                    if (onSeeked) onSeeked(true);
+                } else if (remaining <= 0) {
+                    if (onSeeked) onSeeked(false);
+                } else {
+                    attempt(remaining - 1);
+                }
+            }, 80);
+        };
+        attempt(attemptsLeft);
     },
 
     /** Zoom in/out waveform qua WaveSurfer.zoom() (API CÓ SẴN, đổi
@@ -1422,7 +1440,14 @@ const workflowSubtitleEditor = {
         // Gộp 2 lớp xác minh: (1) _seekWithRetry() đảm bảo seek tới `start` thật sự ăn trước khi
         // phát (cùng gốc bug với seekFromClick()); (2) _startPlaybackWithRetry() đảm bảo .play()
         // thật sự chạy sau đó. Chỉ gọi play() sau khi seek đã xác nhận xong.
-        this._seekWithRetry(start, 3, () => this._startPlaybackWithRetry(lineId, start, 3));
+        this._seekWithRetry(start, 3, (success) => {
+            if (success) {
+                this._startPlaybackWithRetry(lineId, start, 3);
+                return;
+            }
+            console.warn('[subtitle-editor] Seek đầu vùng phát không thành công; huỷ phát vùng.');
+            this._clearLineRangeStopHandler();
+        });
     },
 
     /** Gọi `.play()` — bắt Promise reject VÀ xác minh THẬT (đọc lại `getCurrentTime()` sau 150ms,
