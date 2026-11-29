@@ -297,6 +297,167 @@
         function getFolderSongMap(folderId) { return idbKeyval.get(folderId, folderSongStore); }
         function setFolderSongMap(folderId, map) { return idbKeyval.set(folderId, map, folderSongStore); }
         function deleteFolderSongMap(folderId) { return idbKeyval.del(folderId, folderSongStore); }
+
+        /**
+         * Folder logical mutations — multi-store transaction APIs.
+         * Keep Folder workflow/Core policy outside DB; this layer only makes related writes atomic.
+         */
+        function createFolderAtomic(folderId, record, folderMap, type) {
+            return makeMultiStoreAccessor(['folders', 'folder_song', 'meta'])('readwrite', (tx) => {
+                const folders = tx.objectStore('folders');
+                const maps = tx.objectStore('folder_song');
+                const meta = tx.objectStore('meta');
+                const result = { status: 'ok', folderId };
+                const existing = folders.get(folderId);
+                const indexReq = meta.get('folderIndex');
+                let ready = 0;
+                const finish = () => {
+                    if (++ready !== 2) return;
+                    if (existing.result) { result.status = 'duplicateId'; return; }
+                    const index = { song: [], video: [], photo: [], ...(indexReq.result || {}) };
+                    index[type] = [...(index[type] || []), folderId];
+                    folders.put(record, folderId);
+                    maps.put(folderMap, folderId);
+                    meta.put(index, 'folderIndex');
+                };
+                existing.onsuccess = finish;
+                indexReq.onsuccess = finish;
+                return _awaitTx(tx, result);
+            });
+        }
+
+        function addMediaToFolderAtomic(type, keys, folderId) {
+            if (!keys.length) return Promise.resolve({ status: 'ok', addedCount: 0 });
+            const mediaStoreName = MEDIA_STORES_BY_TYPE[type].meta;
+            return makeMultiStoreAccessor([mediaStoreName, 'folder_song'])('readwrite', (tx) => {
+                const mediaStore = tx.objectStore(mediaStoreName);
+                const mapStore = tx.objectStore('folder_song');
+                const result = { status: 'ok', addedCount: 0, missingCount: 0, map: null };
+                const mapReq = mapStore.get(folderId);
+                const metas = new Array(keys.length);
+                let pending = keys.length + 1;
+                const finish = () => {
+                    if (--pending !== 0) return;
+                    const map = mapReq.result;
+                    if (!map) { result.status = 'notFound'; return; }
+                    // Process in input order. Existing position is restored for tombstoned membership.
+                    for (let i = 0; i < keys.length; i++) {
+                        const meta = metas[i];
+                        if (!meta) { result.missingCount++; continue; }
+                        const folder = { ...(meta.folder || {}) };
+                        const hasPosition = folderId in folder;
+                        if (hasPosition && map.list[folder[folderId]] != null) continue;
+                        const position = hasPosition ? folder[folderId] : map.list.length;
+                        folder[folderId] = position;
+                        map.list[position] = keys[i];
+                        if (hasPosition) map.empty = Math.max(0, (map.empty || 0) - 1);
+                        result.addMediaMeta = result.addMediaMeta || 0;
+                        mediaStore.put({ ...meta, folder }, keys[i]);
+                        result.addedCount++;
+                    }
+                    mapStore.put(map, folderId);
+                    result.map = map;
+                    delete result.addMediaMeta;
+                };
+                mapReq.onerror = () => { tx.abort(); };
+                mapReq.onsuccess = finish;
+                keys.forEach((key, index) => {
+                    const req = mediaStore.get(key);
+                    req.onerror = () => { tx.abort(); };
+                    req.onsuccess = () => { metas[index] = req.result; finish(); };
+                });
+                return _awaitTx(tx, result);
+            });
+        }
+
+        function removeMediaFromFolderAtomic(type, keys, folderId) {
+            if (!keys.length) return Promise.resolve({ status: 'ok', removedCount: 0 });
+            return makeMultiStoreAccessor([MEDIA_STORES_BY_TYPE[type].meta, 'folder_song'])('readwrite', (tx) => {
+                const mediaStore = tx.objectStore(MEDIA_STORES_BY_TYPE[type].meta);
+                const mapStore = tx.objectStore('folder_song');
+                const result = { status: 'ok', removedCount: 0, map: null };
+                const mapReq = mapStore.get(folderId);
+                const metas = new Array(keys.length);
+                let pending = keys.length + 1;
+                const finish = () => {
+                    if (--pending !== 0) return;
+                    const map = mapReq.result;
+                    if (!map) { result.status = 'notFound'; return; }
+                    for (const meta of metas) {
+                        if (!meta || !meta.folder || !(folderId in meta.folder)) continue;
+                        const pos = meta.folder[folderId];
+                        if (map.list[pos] == null) continue;
+                        map.list[pos] = null;
+                        map.empty = (map.empty || 0) + 1;
+                        result.removedCount++;
+                    }
+                    mapStore.put(map, folderId);
+                    result.map = map;
+                };
+                mapReq.onerror = () => tx.abort();
+                mapReq.onsuccess = finish;
+                keys.forEach((key, index) => {
+                    const req = mediaStore.get(key);
+                    req.onerror = () => tx.abort();
+                    req.onsuccess = () => { metas[index] = req.result; finish(); };
+                });
+                return _awaitTx(tx, result);
+            });
+        }
+
+        function deleteFolderAtomic(folderId, type) {
+            return makeMultiStoreAccessor(['folders', 'folder_song', 'meta', MEDIA_STORES_BY_TYPE[type].meta])('readwrite', (tx) => {
+                const folders = tx.objectStore('folders');
+                const maps = tx.objectStore('folder_song');
+                const meta = tx.objectStore('meta');
+                const media = tx.objectStore(MEDIA_STORES_BY_TYPE[type].meta);
+                const result = { status: 'ok', deletedCount: 0 };
+                const mapReq = maps.get(folderId);
+                const indexReq = meta.get('folderIndex');
+                const deletedReq = meta.get('deletedFolderIds');
+                let pending = 3;
+                const finishReads = () => {
+                    if (--pending !== 0) return;
+                    const map = mapReq.result;
+                    const keys = map ? map.list.filter((key) => key != null) : [];
+                    const metas = new Array(keys.length);
+                    if (!keys.length) { commitDelete([], []); return; }
+                    let mediaPending = keys.length;
+                    keys.forEach((key, i) => {
+                        const req = media.get(key);
+                        req.onerror = () => tx.abort();
+                        req.onsuccess = () => {
+                            metas[i] = req.result;
+                            if (--mediaPending === 0) commitDelete(keys, metas);
+                        };
+                    });
+                };
+                const commitDelete = (keys, metas) => {
+                    keys.forEach((key, i) => {
+                        const current = metas[i];
+                        if (!current || !current.folder || !(folderId in current.folder)) return;
+                        const folder = { ...current.folder };
+                        delete folder[folderId];
+                        media.put({ ...current, folder }, key);
+                    });
+                    maps.delete(folderId);
+                    folders.delete(folderId);
+                    const index = { song: [], video: [], photo: [], ...(indexReq.result || {}) };
+                    ['song', 'video', 'photo'].forEach((mediaType) => { index[mediaType] = (index[mediaType] || []).filter((id) => id !== folderId); });
+                    meta.put(index, 'folderIndex');
+                    const deletedIds = deletedReq.result || [];
+                    if (!deletedIds.includes(folderId)) meta.put([...deletedIds, folderId], 'deletedFolderIds');
+                    result.deletedCount = keys.length;
+                };
+                mapReq.onerror = () => tx.abort();
+                indexReq.onerror = () => tx.abort();
+                deletedReq.onerror = () => tx.abort();
+                mapReq.onsuccess = finishReads;
+                indexReq.onsuccess = finishReads;
+                deletedReq.onsuccess = finishReads;
+                return _awaitTx(tx, result);
+            });
+        }
         // MỚI (04/07/2026, tính năng dọn rác File Manager) — cần liệt kê ĐÚNG key của CHÍNH store
         // 'folder_song' (khác getAllFolderKeys() — store 'folders') để phát hiện mục mồ côi (map
         // còn sống nhưng 'folders' tương ứng đã bị xoá — xem core/file-manager/cleanup.js).
