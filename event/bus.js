@@ -25,7 +25,7 @@
  *
  * Router object PHẢI có dạng:
  *   @typedef {Object} EventRouter
- *   @property {(msg: EventMessage) => void} handle
+ *   @property {(msg: EventMessage) => (void|Promise<*>) } handle
  *
  * ===================== BLOCK GATE (thêm) =====================
  * Cơ chế CHẶN NHỊ PHÂN 1 msg.type TRƯỚC KHI router.handle() được gọi — dùng khi 1 điều kiện
