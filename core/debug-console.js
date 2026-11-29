@@ -64,6 +64,15 @@ console.log = function (...args) { _pushDebugConsoleEntry('log', args); _origina
 console.warn = function (...args) { _pushDebugConsoleEntry('warn', args); _originalConsoleWarn(...args); };
 console.error = function (...args) { _pushDebugConsoleEntry('error', args); _originalConsoleError(...args); };
 
+// Rehydrate diagnostics collected by service/boot-preloader.js before this console was installed.
+window.__appBootDebugReady = true;
+const _earlyAppBootDiagnostics = window.__appBootDiagnostics;
+if (Array.isArray(_earlyAppBootDiagnostics) && _earlyAppBootDiagnostics.length) {
+    _earlyAppBootDiagnostics.splice(0).forEach((entry) => {
+        console.error(entry.text || '[early-boot] diagnostic without text', entry);
+    });
+}
+
 /**
  * Core thuần: lấy TOÀN BỘ log đã bắt được cho tới giờ, THEO THỨ TỰ THỜI GIAN (cũ -> mới) — TRẢ VỀ
  * BẢN SAO (`.slice()`, không trả trực tiếp mảng gốc) để nơi gọi lỡ tay sửa/xoá phần tử không làm
