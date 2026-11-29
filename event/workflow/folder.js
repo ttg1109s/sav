@@ -116,23 +116,6 @@ const workflowFolder = {
 
     // ============================== Thành viên ==============================
 
-    /** Tombstone 1 item khỏi mọi folder nó thuộc (trước khi xoá hẳn item). @param {{folder?: object}} itemRecord - record/meta */
-    async removeItemFromAllFolders(itemRecord) {
-        const folderIds = listItemFolderIds(itemRecord); // core/file-manager/folder.js
-        const folderMaps = await Promise.all(folderIds.map((id) => getFolderSongMap(id))); // service/db.js
-        await removeItemFromFolders(itemRecord.folder, folderIds, folderMaps); // core/file-manager/folder.js
-    },
-
-    /** Tombstone nhiều item (theo key) khỏi mọi folder chúng thuộc — trước khi xoá hẳn (Storage: xoá file lỗi). Chạy tuần tự
-     * để 2 item cùng folder không ghi đè folder_song của nhau. @param {'song'|'video'|'photo'} mediaType @param {string[]} keys */
-    async removeKeysFromAllFolders(mediaType, keys) {
-        for (const key of keys) {
-            const itemMeta = await getMediaMeta(mediaType, key); // service/db.js
-            if (!itemMeta) continue; // guard: item không còn
-            await this.removeItemFromAllFolders(itemMeta);
-        }
-    },
-
     /** Gỡ các key khỏi 1 folder (không đụng thư viện).
      * @param {string[]} keys @param {string} folderId @param {'song'|'video'|'photo'} mediaType
      * @returns {Promise<object|null>} folder_song SAU khi gỡ (null = folder không còn) */
