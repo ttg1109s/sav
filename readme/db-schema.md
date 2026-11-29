@@ -78,6 +78,8 @@ Schema Folder chi tiết: docstring đầu `core/file-manager/folder.js`.
 | `setMediaBlob(type, key, blob)` | Đổi file chính (sửa ảnh, thay file video, upload ghi đè) |
 | `setMediaThumbs(type, key, thumbs)` | Đổi thumb (fix thumbnail, đổi cover) — đủ mọi field của loại, Blob mới hoặc `null` (mọi field `null` = xoá entry thumb) |
 | `deleteMediaRecord(type, key)`, `clearAllMediaOfType(type)` | Xoá 1 media / mọi media 1 loại (cả 3 store) |
+| `clearAllMediaAndFolderMapsAtomic(type)` | Clear 3 media stores + reset Folder maps của đúng media type trong cùng transaction; giữ Folder records/settings |
+| `createFolderAtomic`, `renameFolderAtomic`, `updateFolderRecordAtomic`, `addMediaToFolderAtomic`, `removeMediaFromFolderAtomic`, `deleteFolderAtomic`, `deleteMediaWithFolderMembership` | Logical Folder/media mutation có transaction + recovery path |
 | `setMeta`/`delMeta`, `setFolderRecord`/`deleteFolderRecord`, `setFolderSongMap`/`deleteFolderSongMap`, `setLanguagePack`… | Ghi store khác |
 
 `rematerializeBlob(blob)`: chép Blob vào RAM thành Blob mới — dùng khi ghi một Blob vừa ĐỌC từ IndexedDB sang bản ghi khác
