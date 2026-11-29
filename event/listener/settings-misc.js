@@ -11,21 +11,6 @@
  * NẠP SAU CÙNG (sau bus, core, workflow, router, VÀ SAU dom-refs.js).
  */
 
-// Lối tắt cưỡng chế mở Debug Console ngay trên layer loading shield — debug lúc app bị kẹt/treo dưới #loading-shield
-// (xem TPL_LOADING_SHIELD, components/loading-shield.js + workflowSettingsMisc.forceOpenDebugConsole()).
-if (btnLoadingShieldDebug) {
-    btnLoadingShieldDebug.addEventListener('click', () => {
-        eventBus.send({ router: 'settingsMisc', type: 'settingsMisc.debugConsole.forceOpen', payload: {} });
-    });
-}
-
-// Shortcut nổi độc lập khỏi Settings/Troubleshooting — mở Debug Console ngay.
-if (btnDebugConsoleShortcut) {
-    btnDebugConsoleShortcut.addEventListener('click', () => {
-        eventBus.send({ router: 'settingsMisc', type: 'settingsMisc.debugConsole.forceOpen', payload: {} });
-    });
-}
-
 // Nút X của Debug Console mở cưỡng chế (header mang `data-debug-force-close`). Ủy quyền 1 lần trên genericDrawerHeader
 // (TĨNH, core/dom-refs.js); Drawer khác không có attribute này -> bỏ qua.
 if (genericDrawerHeader) {
