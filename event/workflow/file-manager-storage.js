@@ -159,7 +159,7 @@ const workflowFileManagerStorage = {
         appState.set('isDestructiveTaskInProgress', true);
         try {
             await setMeta('clearingInProgress', true);
-            await clearAllMediaOfType('song'); // service/db.js — 3 store Song trong 1 transaction
+            await clearAllMediaAndFolderMapsAtomic('song'); // service/db.js — 3 store media + Song folder maps atomic
             await delMeta('totalListenSeconds');
             workflowListenStats.forgetType('song'); // event/workflow/listen-stats.js
 
@@ -346,7 +346,6 @@ const workflowFileManagerStorage = {
     async _clearSongLibrary() {
         const shieldResult = await withLoadingShield(t('common.storage.deletingData'), () => this.clearAllStoredData());
         if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
-        await workflowFolder.clearAllItems(); // event/workflow/folder.js
         await this._resetSongScopeAfterClear();
         return { status: 'ok' };
     },
@@ -358,7 +357,7 @@ const workflowFileManagerStorage = {
     },
 
     async _clearVideoLibrary() {
-        const shieldResult = await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaOfType('video'); workflowListenStats.forgetType('video'); }); // service/db.js
+        const shieldResult = await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaAndFolderMapsAtomic('video'); workflowListenStats.forgetType('video'); }); // service/db.js
         if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         const { isVideoPlayerMode, activeMediaSource } = appState.get(['isVideoPlayerMode', 'activeMediaSource']);
         await VIDEO_PLAYER_EXIT_BY_ACTIVE[!!isVideoPlayerMode]();
@@ -367,7 +366,7 @@ const workflowFileManagerStorage = {
     },
 
     async _clearPhotoLibrary() {
-        const shieldResult = await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaOfType('photo'); workflowListenStats.forgetType('photo'); });
+        const shieldResult = await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaAndFolderMapsAtomic('photo'); workflowListenStats.forgetType('photo'); });
         if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         BROWSING_PLAYLIST_CLEAR_BY_MATCH[appState.get('activeMediaSource') === 'photo']();
         return { status: 'ok' };
