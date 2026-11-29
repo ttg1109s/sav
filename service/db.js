@@ -323,7 +323,7 @@
                         const cursor = cursorReq.result;
                         if (cursor) {
                             const current = cursor.value;
-                            if (current.type === type && current.name === record.name) duplicateName = true;
+                            if ((current.type || 'song') === type && current.name === record.name) duplicateName = true;
                             cursor.continue();
                             return;
                         }
@@ -369,14 +369,11 @@
                         const position = hasPosition ? folder[folderId] : map.list.length;
                         folder[folderId] = position;
                         map.list[position] = keys[i];
-                        if (hasPosition) {
-                            map.empty = Number.isInteger(map.empty)
-                                ? Math.max(0, map.empty - 1)
-                                : map.list.filter((entry) => entry == null).length;
-                        }
                         mediaStore.put({ ...meta, folder }, keys[i]);
                         result.addedCount++;
                     }
+                    map.empty = map.list.filter((entry) => entry == null).length;
+                    map.empty = map.list.filter((entry) => entry == null).length;
                     mapStore.put(map, folderId);
                     result.map = map;
                 };
