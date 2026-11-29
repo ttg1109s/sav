@@ -119,12 +119,13 @@ const workflowFileManagerFolderBrowser = {
     /** 'fileManagerFolderBrowser.list.tile.tap' — áp Scope folder này ngay rồi đóng Drawer. @param {string} folderId */
     async applyFolderFromTile(folderId) {
         const mediaType = appState.get('activeMediaSource');
-        await withLoadingShield(t('common.loading.generic'), async () => { // core/loading-shield-util.js
+        const shieldResult = await withLoadingShield(t('common.loading.generic'), async () => { // core/loading-shield-util.js
             await workflowPlaylistScope.persistScopeChoice(folderId, mediaType);
             await workflowPlaylistScope.applyFolderScope(folderId, mediaType);
             // Quy tắc A: folder có media đang phát -> cuộn tới nó, không -> về đầu.
             workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         this.closeBrowser();
     },
 
@@ -276,7 +277,7 @@ const workflowFileManagerFolderBrowser = {
 
     async _reapplyScopeIfActive(folderId, mediaType) {
         if (!this._isActiveScopeFolder(folderId, mediaType)) return;
-        await withLoadingShield(t('common.loading.generic'), () => workflowPlaylistScope.applyFolderScope(folderId, mediaType)); // event/workflow/playlist-scope.js
+        const shieldResult = await withLoadingShield(t('common.loading.generic'), () => workflowPlaylistScope.applyFolderScope(folderId, mediaType)); // event/workflow/playlist-scope.js
     },
 
     /** Đang ở view "Tất cả" của đúng Nguồn này -> nạp lại (Hidden vừa đổi); đang Scope folder khác thì lần sau về "Tất cả" tự đúng. */
@@ -284,7 +285,7 @@ const workflowFileManagerFolderBrowser = {
         const { activeMediaSource, activePlayListFolder } = appState.get(['activeMediaSource', 'activePlayListFolder']);
         if (mediaType !== activeMediaSource) return; // guard: Nguồn khác đang hiển thị
         if (activePlayListFolder[mediaType] != null) return; // guard: đang Scope 1 folder, không ở view "Tất cả"
-        await withLoadingShield(t('common.loading.generic'), () => workflowPlaylistScope.applyAllSongsScope(mediaType)); // event/workflow/playlist-scope.js
+        const shieldResult = await withLoadingShield(t('common.loading.generic'), () => workflowPlaylistScope.applyAllSongsScope(mediaType)); // event/workflow/playlist-scope.js
     },
 
     /** Tải toàn bộ item của folder thành .zip — dùng chung luồng của Storage Management. */
@@ -322,6 +323,8 @@ const workflowFileManagerFolderBrowser = {
             bodyHtml,
             bodyClass: 'overflow-y-auto p-4', // cách mép Drawer như màn Edit preset Filter (Settings bọc `p-4`)
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         workflowFilterRuleEdit.syncUi(this._filterEditDraft); // event/workflow/filter-rule-edit.js
         wireFolderFilterEditUi(); // core/file-manager/folder-picker-ui.js — nút Back/Áp dụng; field đi qua delegate chung (event/listener/playlist.js)
     },
