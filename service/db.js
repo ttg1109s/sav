@@ -418,7 +418,14 @@
                         const hasPosition = folderId in folder;
                         const oldPosition = folder[folderId];
                         const validPosition = Number.isInteger(oldPosition) && oldPosition >= 0 && oldPosition < map.list.length;
-                        if (hasPosition && validPosition && map.list[oldPosition] === keys[i]) continue;
+                        const existingPositions = map.list.reduce((acc, entry, pos) => { if (entry === keys[i]) acc.push(pos); return acc; }, []);
+                        if (existingPositions.length) {
+                            const canonicalPosition = validPosition && existingPositions.includes(oldPosition) ? oldPosition : existingPositions[0];
+                            existingPositions.filter((pos) => pos !== canonicalPosition).forEach((pos) => { map.list[pos] = null; }); // dedupe stale map entries
+                            folder[folderId] = canonicalPosition; // repair missing/stale meta pointer
+                            mediaStore.put({ ...meta, folder }, keys[i]);
+                            continue;
+                        }
                         const restorePosition = hasPosition && validPosition && map.list[oldPosition] === null;
                         const position = restorePosition ? oldPosition : map.list.length;
                         folder[folderId] = position;
@@ -462,16 +469,14 @@
                     if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return; }
                     keys.forEach((key, index) => {
                         const meta = metas[index];
-                        if (!meta) return;
-                        const folder = { ...(meta.folder || {}) };
-                        const oldPosition = folder[folderId];
+                        const oldPosition = meta && meta.folder ? meta.folder[folderId] : undefined;
                         const validPosition = Number.isInteger(oldPosition) && oldPosition >= 0 && oldPosition < map.list.length;
                         const positions = validPosition && map.list[oldPosition] === key
                             ? [oldPosition]
                             : map.list.reduce((acc, entry, pos) => { if (entry === key) acc.push(pos); return acc; }, []);
                         if (!positions.length) return;
-                        if (!validPosition || map.list[oldPosition] !== key) {
-                            folder[folderId] = positions[0]; // sửa stale position để re-add có thể khôi phục đúng slot
+                        if (meta) {
+                            const folder = { ...(meta.folder || {}), [folderId]: positions[0] }; // repair missing/stale pointer before tombstone
                             mediaStore.put({ ...meta, folder }, key);
                         }
                         positions.forEach((pos) => { map.list[pos] = null; });
