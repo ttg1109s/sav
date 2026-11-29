@@ -676,7 +676,7 @@ const workflowPlaylist = {
      */
     async addMediaToFolder(keys, folderId, mediaType) {
         const result = await addSongsToFolder(keys, folderId, mediaType); // core/file-manager/folder.js — atomic read/write
-        if (result.status === 'invalidFolderMap') throw new Error(`[workflowPlaylist.addMediaToFolder] folder "${folderId}" có map không hợp lệ.`);
+        if (result.status === 'invalidFolderMap' || result.status === 'typeMismatch') throw new Error(`[workflowPlaylist.addMediaToFolder] folder "${folderId}" có map/type không hợp lệ.`);
         return result;
     },
 
