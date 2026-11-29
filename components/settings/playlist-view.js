@@ -51,13 +51,17 @@ const TPL_SETTINGS_PLAYLIST_VIEW = `
                     </select>
                 </div>
                 <div id="setting-playlist-drive-panel" class="p-4 border-b flex flex-col gap-3" data-uitk="dividerBorder cardHoverBg">
+                    <div class="flex flex-col gap-1">
+                        <label for="setting-playlist-drive-client-id" class="text-xs" data-uitk="textSecondary" data-i18n="settingsPlaylistBg.drive.clientIdLabel">${t('settingsPlaylistBg.drive.clientIdLabel')}</label>
+                        <input id="setting-playlist-drive-client-id" type="text" autocomplete="off" placeholder="123…apps.googleusercontent.com" class="rounded-lg px-3 py-2 text-xs outline-none" data-uitk="inputBg inputBorder inputText" />
+                    </div>
                     <div class="flex justify-between items-center gap-2">
                         <span class="text-sm font-medium" data-i18n="settingsPlaylistBg.drive.statusLabel">${t('settingsPlaylistBg.drive.statusLabel')}</span>
                         <span id="setting-playlist-drive-status" class="text-xs" data-uitk="textSecondary" data-i18n="settingsPlaylistBg.drive.notConfigured">${t('settingsPlaylistBg.drive.notConfigured')}</span>
                     </div>
                     <div class="flex gap-2">
                         <button id="setting-playlist-drive-connect" type="button" class="flex-1 rounded-xl px-3 py-2 text-xs font-semibold" data-uitk="btnSecondaryBg btnSecondaryText btnSecondaryBorder" data-i18n="settingsPlaylistBg.drive.connect">${t('settingsPlaylistBg.drive.connect')}</button>
-                        <button id="setting-playlist-drive-scan" type="button" class="flex-1 rounded-xl px-3 py-2 text-xs font-semibold" data-uitk="btnPrimaryBg btnPrimaryText" data-i18n="settingsPlaylistBg.drive.scan">${t('settingsPlaylistBg.drive.scan')}</button>
+                        <button id="setting-playlist-drive-scan" type="button" disabled class="flex-1 rounded-xl px-3 py-2 text-xs font-semibold opacity-50" data-uitk="btnPrimaryBg btnPrimaryText" data-i18n="settingsPlaylistBg.drive.scan">${t('settingsPlaylistBg.drive.scan')}</button>
                     </div>
                     <pre id="setting-playlist-drive-result" class="text-xs whitespace-pre-wrap break-words rounded-lg p-2 hidden" data-uitk="rowBg textSecondary"></pre>
                 </div>
