@@ -1289,14 +1289,18 @@ const workflowPlaylist = {
         const { selectedMediaKeys, activeMediaSource: mediaType, activePlayListFolder, isActiveFolderReadOnly } = appState.get(['selectedMediaKeys', 'activeMediaSource', 'activePlayListFolder', 'isActiveFolderReadOnly']);
         const keys = Array.from(selectedMediaKeys);
         if (keys.length === 0) return;
+        if (appState.get('isShieldBusy')) return { status: 'busy' };
         const folderId = activePlayListFolder[mediaType];
         if (!folderId || isActiveFolderReadOnly) return; // guard
-        await this._removeKeysFromScopeFolder(keys, folderId, mediaType);
+        const result = await this._removeKeysFromScopeFolder(keys, folderId, mediaType);
+        if (result.status !== 'ok') return result;
         this._exitSelectionMode();
+        return result;
     },
 
     /** "Gỡ khỏi thư mục" 1 mục qua menu 3 chấm — cùng guard với removeSelectedSongsFromFolder(). @param {string} songKey */
     async removeSongFromFolderMenu(songKey) {
+        if (appState.get('isShieldBusy')) return { status: 'busy' };
         workflowPlaylist.closeActionMenu();
         const { activeMediaSource: mediaType, activePlayListFolder, isActiveFolderReadOnly } = appState.get(['activeMediaSource', 'activePlayListFolder', 'isActiveFolderReadOnly']);
         const folderId = activePlayListFolder[mediaType];
@@ -1307,7 +1311,7 @@ const workflowPlaylist = {
     /** Phần chung 2 lối "Gỡ khỏi thư mục": gỡ khỏi folder -> khỏi danh sách đang hiển thị -> vẽ lại; folder trống hẳn
      * thì thoát Scope về "Tất cả". */
     async _removeKeysFromScopeFolder(keys, folderId, mediaType) {
-        await withLoadingShield(t('common.loading.generic'), async () => {
+        const shieldResult = await withLoadingShield(t('common.loading.generic'), async () => {
             const folderMap = await workflowFolder.removeItems(keys, folderId, mediaType); // event/workflow/folder.js
             const { playlistOrder, displayOrder } = appState.get(['playlistOrder', 'displayOrder']);
             removeKeysFromDisplayState(keys, playlistOrder, displayOrder); // core/playlist/bulk-actions.js
@@ -1317,6 +1321,7 @@ const workflowPlaylist = {
             workflowPlaylistRender.syncEmptyState();
             await this._exitScopeIfFolderEmpty(folderMap, mediaType);
         });
+        return shieldResult === LOADING_SHIELD_BUSY ? { status: 'busy' } : { status: 'ok' };
     },
 
     /** Folder đang Scope vừa trống hẳn -> thoát Scope về "Tất cả" ngay. */
