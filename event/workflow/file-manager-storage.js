@@ -343,7 +343,8 @@ const workflowFileManagerStorage = {
     },
 
     async _clearSongLibrary() {
-        await withLoadingShield(t('common.storage.deletingData'), () => this.clearAllStoredData());
+        const shieldResult = await withLoadingShield(t('common.storage.deletingData'), () => this.clearAllStoredData());
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         await workflowFolder.clearAllItems(); // event/workflow/folder.js
         await this._resetSongScopeAfterClear();
     },
@@ -355,14 +356,16 @@ const workflowFileManagerStorage = {
     },
 
     async _clearVideoLibrary() {
-        await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaOfType('video'); workflowListenStats.forgetType('video'); }); // service/db.js
+        const shieldResult = await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaOfType('video'); workflowListenStats.forgetType('video'); }); // service/db.js
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         const { isVideoPlayerMode, activeMediaSource } = appState.get(['isVideoPlayerMode', 'activeMediaSource']);
         await VIDEO_PLAYER_EXIT_BY_ACTIVE[!!isVideoPlayerMode]();
         BROWSING_PLAYLIST_CLEAR_BY_MATCH[activeMediaSource === 'video']();
     },
 
     async _clearPhotoLibrary() {
-        await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaOfType('photo'); workflowListenStats.forgetType('photo'); });
+        const shieldResult = await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaOfType('photo'); workflowListenStats.forgetType('photo'); });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         BROWSING_PLAYLIST_CLEAR_BY_MATCH[appState.get('activeMediaSource') === 'photo']();
     },
 
@@ -431,7 +434,7 @@ const workflowFileManagerStorage = {
         const { scanResults, currentKey } = payload;
         if (scanResults.length === 0) return;
         const grouped = groupBrokenResultsByType(scanResults); // core/storage-manager.js
-        await withLoadingShield(t('common.storage.deletingBroken'), async () => {
+        const shieldResult = await withLoadingShield(t('common.storage.deletingBroken'), async () => {
             for (const mediaType of Object.keys(BROKEN_DELETE_BY_TYPE)) {
                 const results = grouped[mediaType];
                 if (results.length === 0) continue;
@@ -440,6 +443,7 @@ const workflowFileManagerStorage = {
             }
             await this.refreshTab(); // tự ẩn khung kết quả quét
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         await alertModal(t('common.storage.deleteBrokenDone'));
     },
 
@@ -454,13 +458,14 @@ const workflowFileManagerStorage = {
     async executeRepairBroken(scanResults) {
         if (scanResults.length === 0) return;
         const counts = { fixed: 0, failed: 0 };
-        await withLoadingShield(t('common.storage.repairing'), async () => {
+        const shieldResult = await withLoadingShield(t('common.storage.repairing'), async () => {
             for (let i = 0; i < scanResults.length; i++) {
                 setLoadingShieldText(tFormat('common.storage.repairingProgress', { n: i + 1, total: scanResults.length })); // core/loading-shield-util.js
                 counts[REPAIR_COUNT_KEY_BY_OK[await this._repairVideoThumbs(scanResults[i].key)]]++;
             }
             this._hideScanResult(VIDEO_THUMB_SCAN_RESULT_SELECTORS);
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         await alertModal(formatRepairReport(counts.fixed, counts.failed)); // core/storage-manager.js
     },
 
@@ -558,13 +563,14 @@ const workflowFileManagerStorage = {
     async executeScanBroken(payload) {
         const { sources, onScanComplete } = payload;
         let results = [];
-        await withLoadingShield(t('common.storage.scanning'), async () => {
+        const shieldResult = await withLoadingShield(t('common.storage.scanning'), async () => {
             for (const mediaType of pickEnabledStorageSources(sources)) {
                 results = results.concat(await this._scanMediaType(mediaType, (current, total) => this._setScanProgress(current, total)));
             }
             results = pickUnfixableScanResults(results); // core/storage-manager.js
             this._showScanResult(STORAGE_SCAN_RESULT_SELECTORS, results);
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         if (onScanComplete) onScanComplete(results);
     },
 
@@ -605,13 +611,14 @@ const workflowFileManagerStorage = {
     async executeScanVideoThumbs(payload) {
         const { onScanComplete } = payload;
         let results = [];
-        await withLoadingShield(t('common.storage.scanning'), async () => {
+        const shieldResult = await withLoadingShield(t('common.storage.scanning'), async () => {
             const onScanProgress = (current, total) => this._setScanProgress(current, total);
             const mainResults = await this._scanMediaType('video', onScanProgress);
             const blackThumbResults = await this._scanBlackVideoThumbs(mainResults, onScanProgress); // bỏ qua mọi video lượt chính đã gắn cờ
             results = pickFixableScanResults(mainResults).concat(blackThumbResults); // core/storage-manager.js
             this._showScanResult(VIDEO_THUMB_SCAN_RESULT_SELECTORS, results);
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         if (onScanComplete) onScanComplete(results);
     },
 
