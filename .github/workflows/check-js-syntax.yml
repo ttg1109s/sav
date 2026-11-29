@@ -1,0 +1,51 @@
+name: JavaScript Syntax Check
+
+on:
+  push:
+    branches:
+      - v14
+  pull_request:
+    branches:
+      - v14
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-check:
+    name: Check JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JavaScript files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find . -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -not -path './.git/*' -print0)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No JavaScript files found."
+            exit 0
+          fi
+
+          failures=0
+          for file in "${files[@]}"; do
+            echo "Checking: $file"
+            if ! node --check "$file"; then
+              failures=$((failures + 1))
+            fi
+          done
+
+          echo "Checked ${#files[@]} JavaScript files."
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::Syntax errors found in $failures file(s)."
+            exit 1
+          fi
+          echo "All JavaScript files passed syntax check."
