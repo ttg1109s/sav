@@ -38,9 +38,9 @@ const MEDIA_SWITCH_I18N = {
 /** mediaType -> đọc meta (field `folder` cho workflowFolder.removeItemFromAllFolders()) + xoá record (3 store/1
  * transaction). Dùng cả ở event/workflow/file-manager-storage.js. Nơi gọi gỡ khỏi folder TRƯỚC khi xoá record. */
 const MEDIA_DELETE_ACCESSOR = {
-    song: { getRecord: (key) => getMediaMeta('song', key), deleteRecord: (key) => deleteMediaRecord('song', key) }, // service/db.js
-    video: { getRecord: (key) => getMediaMeta('video', key), deleteRecord: (key) => deleteMediaRecord('video', key) },
-    photo: { getRecord: (key) => getMediaMeta('photo', key), deleteRecord: (key) => deleteMediaRecord('photo', key) },
+    song: { getRecord: (key) => getMediaMeta('song', key), deleteRecord: (key) => deleteMediaWithFolderMembership('song', key) }, // service/db.js
+    video: { getRecord: (key) => getMediaMeta('video', key), deleteRecord: (key) => deleteMediaWithFolderMembership('video', key) },
+    photo: { getRecord: (key) => getMediaMeta('photo', key), deleteRecord: (key) => deleteMediaWithFolderMembership('photo', key) },
 };
 
 /** Xoá từ menu 3 chấm trúng media đang chọn (đã dừng): Video -> thoát Video Player; Song/Photo -> dọn audio + về Playlist. */
@@ -208,9 +208,7 @@ const workflowPlaylist = {
 
         return withLoadingShield(t('common.loading.deleting'), async () => {
             const { getRecord, deleteRecord } = MEDIA_DELETE_ACCESSOR[plan.mediaType];
-            const record = await getRecord(mediaKey);
-            if (record) await workflowFolder.removeItemFromAllFolders(record); // event/workflow/folder.js — tránh "ghost" trong folder
-            await deleteRecord(mediaKey);
+            await deleteRecord(mediaKey); // service/db.js — media + folder membership atomic
             workflowListenStats.forget(plan.mediaType, mediaKey); // event/workflow/listen-stats.js
             workflowPlaylistOrder.removeKeyFromDisplay(mediaKey); // event/workflow/playlist-order.js
             await CURRENT_RELEASE_BY_MENU_DELETE[plan.currentCleanup]();
@@ -311,9 +309,7 @@ const workflowPlaylist = {
         const key = this._takePlaybackErrorKey();
         if (!key) return; // guard: không có modal nào mở
         await withLoadingShield(t('common.loading.deleting'), async () => {
-            const record = await getMediaMeta('song', key); // service/db.js — meta.folder cần để dọn membership
-            if (record) await workflowFolder.removeItemFromAllFolders(record); // event/workflow/folder.js
-            await deleteMediaRecord('song', key); // service/db.js
+            await deleteMediaWithFolderMembership('song', key); // service/db.js — media + folder membership atomic
             workflowListenStats.forget('song', key); // event/workflow/listen-stats.js
             workflowPlaylistOrder.removeKeyFromDisplay(key); // event/workflow/playlist-order.js
         });
@@ -1232,8 +1228,7 @@ const workflowPlaylist = {
                 try {
                     const record = await getRecord(key);
                     if (!record) continue; // guard: đã bị xoá từ trước — không chặn cả lô
-                    await workflowFolder.removeItemFromAllFolders(record); // event/workflow/folder.js
-                    await deleteRecord(key);
+                    await deleteRecord(key); // service/db.js — media + folder membership atomic
                     workflowListenStats.forget(mediaType, key); // event/workflow/listen-stats.js
                     deletedKeys.push(key);
                 } catch (err) {
