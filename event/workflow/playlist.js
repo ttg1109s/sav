@@ -884,10 +884,8 @@ const workflowPlaylist = {
         });
         if (!shieldExecuted) return; // shield busy: không báo thành công giả cho lượt upload chưa chạy
         await this._refreshPhotoPlaylistIfActive();
-        await this._alertFailedFiles(oversizedFiles);
-        if (failedFilenames.length > 0) {
-            await alertModal(tFormat('fileManager.video.uploadSkipped', { count: failedFilenames.length, names: renderUploadSkippedNamesHtml(failedFilenames) }), { title: t('fileManager.video.uploadSkippedTitle') });
-        }
+        const processingFailures = failedFilenames.map((filename) => ({ filename, reason: 'Không xử lý hoặc lưu được file' }));
+        await this._alertFailedFiles([...oversizedFiles, ...processingFailures]);
         if (uploadedImageKeys.length > 0) await alertModal(tFormat('fileManager.photo.image.uploadSuccess', { count: uploadedImageKeys.length }));
     },
 
