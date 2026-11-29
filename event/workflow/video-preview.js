@@ -149,7 +149,7 @@ const workflowVideoPreview = {
     async open(videoKey) {
         let failKey = null; // key thông báo lỗi — báo SAU khi shield tắt
         let failDetail = ''; // chi tiết kỹ thuật kèm theo (vd lỗi chạy file thư viện) — hiện luôn lên màn hình
-        await withLoadingShield(tFormat('videoPreview.loadingPercent', { percent: 0 }), async () => { // core/loading-shield-util.js
+        const shieldResult = await withLoadingShield(tFormat('videoPreview.loadingPercent', { percent: 0 }), async () => { // core/loading-shield-util.js
             const pct = (p) => this._setShieldPercent('videoPreview.loadingPercent', p);
             const record = await getVideoRecord(videoKey); // service/db.js — Workflow đọc (Rule 3b)
             if (!record) { failKey = 'videoPreview.videoNotFound'; return; }
@@ -197,6 +197,7 @@ const workflowVideoPreview = {
             }
             pct(100);
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         if (failKey) await alertModal(failDetail ? `${t(failKey)}\n\n${failDetail}` : t(failKey));
         return !failKey;
     },
