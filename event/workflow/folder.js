@@ -71,7 +71,7 @@ const workflowFolder = {
 
     /** Tạo folder rỗng (id sinh từ tên + type). Trùng tên (case-sensitive) trong cùng type -> 'duplicateName'.
      * @param {string} name @param {'song'|'video'|'photo'} type
-     * @returns {Promise<{status: 'duplicateName'|'ok', folderId?: string}>} */
+     * @returns {Promise<{status: 'duplicateName'|'duplicateId'|'idConflict'|'ok', folderId?: string}>} */
     async create(name, type) {
         // Atomic transaction handles duplicate name. Retry only ID collisions caused by concurrent create.
         for (let attempt = 0; attempt < 4; attempt++) {
@@ -101,7 +101,7 @@ const workflowFolder = {
 
     // ============================== Cài đặt folder ==============================
 
-    /** Ghi 1 trường cài đặt (`readOnly` | `hidden` | `applyFilter` | `filterConfig`). Folder vừa bị xoá -> bỏ qua.
+    /** Ghi 1 trường cài đặt (`readOnly` | `hidden` | `applyFilter` | `filterConfig`) bằng patch atomic; không resurrect folder đã xoá.
      * @param {string} folderId @param {'readOnly'|'hidden'|'applyFilter'|'filterConfig'} field @param {*} value */
     async writeSetting(folderId, field, value) {
         const writer = FOLDER_SETTING_WRITER_BY_FIELD[field];
