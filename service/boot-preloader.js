@@ -48,7 +48,7 @@
         if (error && error.stack) detail += error.stack;
         else if (error && error.message) detail += error.name ? error.name + ': ' + error.message : error.message;
         else detail += String(error);
-        if (extra) detail += '\\n' + extra;
+        if (extra) detail += '\n' + extra;
         return detail;
     }
     window.__captureAppBootDiagnostic = function (label, error, extra) {
