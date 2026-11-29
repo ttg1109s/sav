@@ -26,7 +26,7 @@ const workflowSettingsMisc = {
     _debugConsolePageIndex: 0, // trang đang xem của Debug console (nơi 'debugConsole' của Pagination), core tự kẹp
     _debugConsolePanelEl: null, // phần tử chứa Debug Console đang mở (genericDrawerBody) — clear/xoá dòng/đổi trang cần vẽ lại danh sách
 
-    /** Debug console (Settings > Troubleshooting, hoặc lối tắt forceOpenDebugConsole()): body khung đã vẽ sẵn
+    /** Debug console (Settings > Troubleshooting): body khung đã vẽ sẵn
      * (event/workflow/app-settings.js / components/debug-console-drawer.js) — hàm này vẽ danh sách log + wire 2 nút
      * Copy all / Clear all trong `genericDrawerBody`. */
     async openDebugConsole() {
