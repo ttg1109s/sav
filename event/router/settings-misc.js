@@ -22,17 +22,6 @@ const routerSettingsMisc = (() => {
                 break;
             }
 
-            // Lối tắt cưỡng chế mở Debug Console ngay trên layer loading shield (workflowSettingsMisc.forceOpenDebugConsole()).
-            case 'settingsMisc.debugConsole.forceOpen': {
-                workflowSettingsMisc.forceOpenDebugConsole();
-                break;
-            }
-            // Nút X của Debug Console mở cưỡng chế (event/listener/settings-misc.js) — đóng hẳn Generic Drawer.
-            case 'settingsMisc.debugConsole.forceClose.click': {
-                workflowGenericDrawerHelpers.closeFully(); // event/workflow/generic-drawer-helpers.js
-                break;
-            }
-
             // Nút Copy all / Clear all — wire 1 lần ở core/settings-misc-ui.js.
             case 'settingsMisc.debugConsole.copy.click': {
                 workflowSettingsMisc.copyDebugConsoleLog();
