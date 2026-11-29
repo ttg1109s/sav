@@ -1,6 +1,7 @@
 /**
  * Utility dùng chung: withLoadingShield(text, fn, display=true) — che màn hình khi đang xử lý,
- * tự khoá mọi tác vụ chồng lệnh qua biến isShieldBusy (xem PLAN_INDEXEDDB.md mục 5).
+ * tự khoá mọi tác vụ chồng lệnh qua biến isShieldBusy. Contract return: callback value khi chạy;
+ * LOADING_SHIELD_BUSY (Symbol riêng) khi từ chối do busy — không còn nhầm "bị bỏ qua" với callback trả undefined.
  *
  * Tham số display (on/off):
  *  - display = true  (mặc định): hiển thị lớp che (spinner + text) như cũ.
@@ -17,9 +18,8 @@
 
         async function withLoadingShield(text, fn, display = true) {
             if (appState.get('isShieldBusy')) {
-                // Im lặng theo thiết kế (chặn double-click/double-call hợp lệ) — chỉ log để dễ dò khi
-                // nghi ngờ bị "kẹt" khoá (ví dụ sau khi quay lại tab trên iOS, xem resetPlayerToIdle()
-                // ở player-controls.js — hàm đó tự giải phóng isShieldBusy để tránh kẹt vĩnh viễn).
+                // Từ chối rõ ràng, vẫn không throw: caller có thể so LOADING_SHIELD_BUSY để không tiếp tục
+                // UI/report như thể operation đã chạy. Những caller không cần result có thể bỏ qua.
                 console.warn(`[loading-shield] Bỏ qua "${text}" vì đang có tác vụ khác dùng shield.`);
                 return LOADING_SHIELD_BUSY;
             }
