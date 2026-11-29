@@ -582,4 +582,18 @@ tạo bằng vòng lặp runtime, chèn vào container đã có sẵn từ templ
 | Phần DOM không đổi giữa các lần mở/đóng (cùng cấu trúc, khác data) đặt ở đâu? | **`components/*.js`** (TPL_* tĩnh hoặc hàm `render*()`) — Core-ui KHÔNG tự `createElement` dựng lại, chỉ soạn `slotMap` rồi gọi `instantiateComponent()`; core không giữ chuỗi markup (Rule 5d) |
 | Function core gọi `iconSvg()`? | **CHỈ** core `-ui.js` (cùng `components/`, Workflow) — ngoại lệ Rule 3a duy nhất (Rule 3e) |
 
+## Folder DB transaction contract
+
+Logical Folder mutations are not implemented as independent `idbKeyval.set()` calls in Core/Workflow. `service/db.js` owns atomic multi-store APIs:
+
+- Create: `folders + folder_song + meta.folderIndex`; duplicate ID/name validation occurs inside the transaction.
+- Rename: duplicate-name validation and record update share one `folders` transaction.
+- Settings: patch only an existing record in a transaction; a concurrent delete cannot resurrect the record.
+- Add/remove membership: media `meta.folder` and `folder_song` map are updated together; keys are deduplicated and stale positions repaired.
+- Delete folder: validates type/existence, scans the matching media metadata store to remove references (including stale references absent from `folder_song`), and deletes map/record/index/tombstone atomically.
+- Delete media: scans only folders of the matching media type and tombstones matching keys in the same transaction as the media-store delete; this prevents cross-type key collisions from deleting unrelated membership.
+- Clear library: media stores and folder maps for the matching type are cleared in one transaction; folder records/settings remain.
+
+Workflow/Core must use these APIs rather than read-then-write folder maps/records. UI/cache reconciliation happens only after the DB transaction completes. These operations can still fail; failure must be propagated, not converted to success.
+
 ← [Quay lại README](../README.md)
