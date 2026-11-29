@@ -8,7 +8,6 @@
 function setSavLogoExpanded(expand) {
     if (!savLogo) return;
     appState.set('savLogoExpanded', expand);
-    console.log(`writer: "setSavLogoExpanded", page: "savLogoExpanded", content: "${expand}"`);
     savLogo.classList.toggle('sav-logo-expanded', expand);
 }
 
