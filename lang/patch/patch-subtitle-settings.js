@@ -357,6 +357,12 @@ const LANG_PATCH_SUBTITLE_SETTINGS = {
     // Provider dimension is intentionally informational until another provider is implemented.
     'settingsPlaylistBg.mediaSource.providerLabel': 'Media Source',
     'settingsPlaylistBg.mediaSource.local': 'Local',
+    'settingsPlaylistBg.mediaSource.drive': 'Google Drive',
+    'settingsPlaylistBg.drive.statusLabel': 'Drive status',
+    'settingsPlaylistBg.drive.notConfigured': 'Not connected / not configured',
+    'settingsPlaylistBg.drive.connect': 'Connect',
+    'settingsPlaylistBg.drive.scan': 'Scan',
+
     // Existing media-type options keep their keys for current state/event consumers.
     'settingsPlaylistBg.mediaSource.song': 'Song',
     'settingsPlaylistBg.mediaSource.video': 'Video',
