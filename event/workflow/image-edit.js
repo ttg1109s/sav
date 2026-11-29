@@ -929,7 +929,7 @@ const workflowImageEdit = {
         const imageKey = this._activeImageKey;
 
         let tooLargeReason = null; // báo SAU khi shield tắt
-        await withLoadingShield(t('common.loading.savingImageEdit'), async () => {
+        const shieldResult = await withLoadingShield(t('common.loading.savingImageEdit'), async () => {
             const finalBlob = await this._exportEditedBlob();
             const sizeCheck = validateMediaFileSize(finalBlob); // core/upload-validation.js
             if (!sizeCheck.valid) { tooLargeReason = sizeCheck.reason; return; }
@@ -939,6 +939,7 @@ const workflowImageEdit = {
             // Ảnh này đang hiện/làm nền thì tự nạp lại.
             eventBus.send({ router: 'mediaInUse', type: 'mediaInUse.contentReplaced', payload: { type: 'photo', key: imageKey } });
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         if (tooLargeReason) { await alertModal(tFormat('common.validate.generatedNotSaved', { reason: tooLargeReason })); return; }
         workflowFileManagerPhoto.closeImagePreview();
         await alertModal(t('fileManager.photo.image.editSaveOverwriteSuccess'));
@@ -950,7 +951,7 @@ const workflowImageEdit = {
         if (!handle || !this._activeEditParams) return;
 
         let tooLargeReason = null;
-        await withLoadingShield(t('common.loading.savingImageEdit'), async () => {
+        const shieldResult = await withLoadingShield(t('common.loading.savingImageEdit'), async () => {
             const originalRecord = await getMediaMeta('photo', this._activeImageKey); // service/db.js — chỉ cần filename
             const finalBlob = await this._exportEditedBlob();
             const sizeCheck = validateMediaFileSize(finalBlob);
@@ -961,6 +962,7 @@ const workflowImageEdit = {
             const newKey = await resolveImageKey(newFilename); // service/db.js
             await saveImage(newKey, finalBlob, newFilename, thumbBlob, width, height, duration); // core/file-manager/image.js
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         if (tooLargeReason) { await alertModal(tFormat('common.validate.generatedNotSaved', { reason: tooLargeReason })); return; }
         workflowFileManagerPhoto.closeImagePreview();
         await alertModal(t('fileManager.photo.image.editSaveNewSuccess'));
