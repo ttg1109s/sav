@@ -529,7 +529,7 @@
                         const cursor = cursorReq.result;
                         if (cursor) {
                             const current = cursor.value;
-                            if (current.folder && folderId in current.folder) {
+                            if (current.folder && typeof current.folder === 'object' && folderId in current.folder) {
                                 const folder = { ...current.folder };
                                 delete folder[folderId];
                                 cursor.update({ ...current, folder });
