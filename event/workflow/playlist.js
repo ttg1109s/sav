@@ -207,12 +207,15 @@ const workflowPlaylist = {
         if (plan.blockedLabelKey) { alertModal(tFormat(plan.blockedLabelKey, { title })); return; }
 
         return withLoadingShield(t('common.loading.deleting'), async () => {
-            const { getRecord, deleteRecord } = MEDIA_DELETE_ACCESSOR[plan.mediaType];
+            const { deleteRecord } = MEDIA_DELETE_ACCESSOR[plan.mediaType];
             await deleteRecord(mediaKey); // service/db.js — media + folder membership atomic
             workflowListenStats.forget(plan.mediaType, mediaKey); // event/workflow/listen-stats.js
             workflowPlaylistOrder.removeKeyFromDisplay(mediaKey); // event/workflow/playlist-order.js
             await CURRENT_RELEASE_BY_MENU_DELETE[plan.currentCleanup]();
-        }).then(() => { alertModal(tFormat('playlistView.songMenu.deleteSuccess', { title })); }); // không chờ modal đóng
+        }).then((result) => {
+            if (result === LOADING_SHIELD_BUSY) return;
+            alertModal(tFormat('playlistView.songMenu.deleteSuccess', { title }));
+        }); // không chờ modal đóng
     },
 
     /** Dọn bài đang chọn (Song/Photo) vừa bị xoá: thu hồi URL, dừng audio, xoá currentKey, về màn Playlist. */
