@@ -108,6 +108,7 @@ const workflowTheme = {
         const picker = THEME_MEDIA_PICKER_BY_KIND[kind];
         if (!picker) return; // picker đã đóng (race hiếm)
         const key = payload[picker.tileDataKey];
+        if (appState.get('isShieldBusy')) return { status: 'busy' }; // giữ picker để người dùng có thể retry
         this._teardownMediaPicker();
         const shieldResult = await withLoadingShield(t('common.loading.savingImageBg'), async () => { // core/loading-shield-util.js
             await this._applyPickedMedia(kind, key);
