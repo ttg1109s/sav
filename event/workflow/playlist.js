@@ -457,9 +457,10 @@ const workflowPlaylist = {
     async _saveVideoEdit(key) {
         const { customName, album } = readVideoEditInputs(); // core/playlist/actions.js
         let result;
-        await withLoadingShield(t('common.loading.savingInfo'), async () => {
+        const shieldResult = await withLoadingShield(t('common.loading.savingInfo'), async () => {
             result = await updateMediaMeta('video', key, (meta) => buildVideoEditMeta(meta, customName, album)); // service/db.js + core/playlist/actions.js
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         if (result.status === 'ok') this._syncEditedVideoRuntime(key, result.meta);
         return result;
     },
@@ -468,9 +469,10 @@ const workflowPlaylist = {
         const { customName, album } = readPhotoEditInputs(); // core/playlist/actions.js
         const durationSec = playlistStore.get('songEditPendingPhotoDurationSec');
         let result;
-        await withLoadingShield(t('common.loading.savingInfo'), async () => {
+        const shieldResult = await withLoadingShield(t('common.loading.savingInfo'), async () => {
             result = await updateMediaMeta('photo', key, (meta) => buildPhotoEditMeta(meta, customName, durationSec, album)); // service/db.js + core/playlist/actions.js
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         if (result.status === 'ok') this._syncEditedPhotoRuntime(key, result.meta);
         return result;
     },
@@ -480,10 +482,11 @@ const workflowPlaylist = {
         const pendingCover = playlistStore.get('songEditPendingCover');
         const coverChange = resolvePendingCoverChange(pendingCover); // core/playlist/actions.js
         let result;
-        await withLoadingShield(t('common.loading.savingInfo'), async () => {
+        const shieldResult = await withLoadingShield(t('common.loading.savingInfo'), async () => {
             result = await updateMediaMeta('song', key, (meta) => buildSongEditMeta(meta, newTag)); // service/db.js + core/playlist/actions.js
             if (result.status === 'ok') await SONG_EDIT_COVER_WRITE_BY_CHANGE[coverChange](key, pendingCover);
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         if (result.status === 'ok') this._syncEditedSongRuntime(key, result.meta, coverChange, pendingCover);
         return result;
     },
