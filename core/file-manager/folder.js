@@ -224,13 +224,6 @@ async function deleteFolder(folderId, mediaType) {
     return deleteFolderAtomic(folderId, mediaType); // service/db.js — dọn metadata/map/record/index/tombstone trong 1 transaction
 }
 
-/** Đặt mọi folder về rỗng (giữ record `folders`) — dùng khi xoá sạch thư viện. @param {string[]} folderIds */
-async function clearAllFolderSongData(folderIds) {
-    for (const id of folderIds) {
-        await setFolderSongMap(id, { list: [], empty: 0 }); // service/db.js
-    }
-}
-
 /**
  * Thêm nhiều item vào 1 folder. Vị trí của từng item: chưa từng ở folder -> nối cuối `list`; từng bị gỡ (tombstone) ->
  * điền lại đúng vị trí cũ; đang ở trong -> bỏ qua (guard). Tính ngay trong `mutate` của `updateMediaMetaBatch()`
