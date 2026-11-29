@@ -307,16 +307,6 @@ const routerPlaylist = (() => {
                 break;
             }
 
-            case 'playlist.drive.connect.click': {
-                workflowPlaylist.driveConnectStatus(msg.payload.clientId);
-                break;
-            }
-
-            case 'playlist.drive.scan.click': {
-                workflowPlaylist.driveScanStatus();
-                break;
-            }
-
             // ===================== Filter (nút duration dùng time picker) =====================
 
             // totalTime/duration dùng time picker h:m:s.
