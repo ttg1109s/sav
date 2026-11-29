@@ -1227,6 +1227,7 @@ const workflowPlaylist = {
 
         const deletedKeys = [];
         const failedKeys = [];
+        const failedFilenames = [];
         let shieldExecuted = false;
         await withLoadingShield(t('common.loading.deleting'), async () => {
             shieldExecuted = true;
@@ -1241,6 +1242,8 @@ const workflowPlaylist = {
                     deletedKeys.push(key);
                 } catch (err) {
                     failedKeys.push(key);
+                    const cached = appState.get('playlistCache').get(key);
+                    failedFilenames.push(cached && cached.filename ? cached.filename : key);
                     console.error(`[deleteSelectedMedia] Xoá thất bại ${mediaType} "${key}":`, err);
                 }
             }
@@ -1260,6 +1263,7 @@ const workflowPlaylist = {
         }
         if (failedKeys.length) {
             await alertModal(tFormat('playlistView.selection.deleteSuccess', { count: deletedKeys.length }));
+            await alertModal(tFormat('common.upload.failedList', { n: failedFilenames.length, list: renderUploadFailedListHtml(failedFilenames.map(filename => ({ filename, reason: 'deleteFailed' }))) }));
             console.warn('[deleteSelectedMedia] Các key xoá thất bại:', failedKeys);
         } else {
             await alertModal(tFormat('playlistView.selection.deleteSuccess', { count: deletedKeys.length }));
