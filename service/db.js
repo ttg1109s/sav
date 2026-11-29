@@ -348,6 +348,8 @@
         function getFolderSongMap(folderId) { return idbKeyval.get(folderId, folderSongStore); }
         function setFolderSongMap(folderId, map) { return idbKeyval.set(folderId, map, folderSongStore); }
         function deleteFolderSongMap(folderId) { return idbKeyval.del(folderId, folderSongStore); }
+        /** Liệt kê key của map store để dọn map mồ côi khi Folder record đã mất. */
+        function getAllFolderSongKeys() { return idbKeyval.keys(folderSongStore); }
 
         /**
          * Folder logical mutations — multi-store transaction APIs.
