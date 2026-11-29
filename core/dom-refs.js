@@ -58,6 +58,8 @@
         // MỚI (10/09/2026) — nút lối tắt cưỡng chế mở Debug Console, SỐNG NGAY BÊN TRONG #loading-
         // shield (xem docstring TPL_LOADING_SHIELD, components/loading-shield.js).
         const btnLoadingShieldDebug = document.getElementById('btn-loading-shield-debug');
+        // Shortcut floating độc lập để mở Debug Console nhanh, không cần đi qua Settings.
+        const btnDebugConsoleShortcut = document.getElementById('btn-debug-console-shortcut');
         // SỬA (21/07/2026) — btnVideoPlayerToggle (nút header, thêm Batch 3) ĐÃ XOÁ — toggle "Video
         // Player mode" giờ SỐNG trong panel File Manager -> Video (DOM động, push/pop — KHÔNG phải
         // dom-refs tĩnh nữa, xem event/workflow/file-manager-video.js::openPanel()).
