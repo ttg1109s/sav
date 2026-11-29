@@ -197,7 +197,7 @@ const workflowVideoPreview = {
             }
             pct(100);
         });
-        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
+        if (shieldResult === LOADING_SHIELD_BUSY) return false;
         if (failKey) await alertModal(failDetail ? `${t(failKey)}\n\n${failDetail}` : t(failKey));
         return !failKey;
     },
