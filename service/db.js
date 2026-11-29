@@ -580,7 +580,7 @@
                 const metaReq = metaStore.get(key);
                 const deleteMediaStores = () => Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
                 const tombstoneMap = (folderMap) => {
-                    if (!Array.isArray(folderMap.list)) { tx.abort(); return false; }
+                    if (!Array.isArray(folderMap.list)) { tx.abort(); return null; }
                     const positions = folderMap.list.reduce((acc, entry, index) => { if (entry === key) acc.push(index); return acc; }, []);
                     if (!positions.length) return false;
                     positions.forEach((index) => { folderMap.list[index] = null; });
@@ -599,7 +599,11 @@
                         mapReq.onerror = () => tx.abort();
                         mapReq.onsuccess = () => {
                             const folderMap = mapReq.result;
-                            if (folderMap && tombstoneMap(folderMap)) folderStore.put(folderMap, cursor.key);
+                            if (folderMap) {
+                                const changed = tombstoneMap(folderMap);
+                                if (changed === null) return; // transaction đã abort vì map hỏng
+                                if (changed) folderStore.put(folderMap, cursor.key);
+                            }
                             cursor.continue();
                         };
                     };
@@ -639,6 +643,7 @@
                                 const pos = current.folder[folderId];
                                 const pointerMatches = Number.isInteger(pos) && pos >= 0 && pos < folderMap.list.length && folderMap.list[pos] === key;
                                 const removed = tombstoneMap(folderMap);
+                                if (removed === null) return; // transaction đã abort vì map hỏng
                                 if (removed) folderStore.put(folderMap, folderId);
                                 else needsFallback = true;
                                 if (!pointerMatches) needsFallback = true; // map/meta disagree: repair by scan
