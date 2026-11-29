@@ -85,11 +85,6 @@ function pickNonEmptyFolders(folders, folderMaps) {
     return folders.filter((_, i) => folderMaps[i] && folderMaps[i].list.some((k) => k != null));
 }
 
-/** Pure — id các folder item đang thuộc (theo `meta.folder`). */
-function listItemFolderIds(itemMeta) {
-    return Object.keys((itemMeta && itemMeta.folder) || {});
-}
-
 /** Pure — tổng dung lượng Blob chính của các record (record null / thiếu blob tính 0). */
 function sumFolderRecordBytes(records) {
     return records.reduce((sum, record) => sum + (record && record.blob ? record.blob.size : 0), 0);
@@ -251,23 +246,6 @@ async function addSongsToFolder(itemKeys, folderId, mediaType) {
     const result = await addMediaToFolderAtomic(mediaType, itemKeys, folderId); // service/db.js — metadata + map atomic
     console.log(`[addSongsToFolder] thêm ${result.addedCount || 0}/${itemKeys.length} ${mediaType} vào folder "${folderId}"`);
     return result;
-}
-
-/**
- * Tombstone 1 item khỏi MỌI folder nó thuộc — dùng khi item bị xoá hẳn khỏi thư viện (nơi gọi xoá record ngay sau).
- * @param {Object<string, number>} itemFolder - `meta.folder` của item
- * @param {string[]} folderIds - listItemFolderIds() @param {Array<object|null>} folderMaps - thẳng hàng với `folderIds`
- */
-async function removeItemFromFolders(itemFolder, folderIds, folderMaps) {
-    for (let i = 0; i < folderIds.length; i++) {
-        const folderMap = folderMaps[i];
-        if (!folderMap) continue; // guard: folder đã bị xoá, meta chỉ còn sót field cũ
-        const position = itemFolder[folderIds[i]];
-        if (folderMap.list[position] == null) continue; // guard: vị trí đã là tombstone
-        folderMap.list[position] = null;
-        folderMap.empty++;
-        await setFolderSongMap(folderIds[i], folderMap); // service/db.js
-    }
 }
 
 /**
