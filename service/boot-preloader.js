@@ -62,10 +62,12 @@
         return text;
     };
     window.addEventListener('error', function (event) {
+        if (event.error && event.error.__appBootLogged) return;
         var extra = event.filename ? event.filename + ':' + (event.lineno || 0) + ':' + (event.colno || 0) : '';
         window.__captureAppBootDiagnostic('[boot-runtime-error]', event.error || event.message, extra);
     });
     window.addEventListener('unhandledrejection', function (event) {
+        if (event.reason && event.reason.__appBootLogged) return;
         var reason = event.reason;
         window.__captureAppBootDiagnostic('[boot-unhandled-rejection]', reason, reason && reason.stack ? '' : 'Promise rejection reason');
     });
