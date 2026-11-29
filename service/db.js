@@ -578,32 +578,74 @@
                 const folderStore = tx.objectStore('folder_song');
                 const result = { status: 'notFound', key };
                 const metaReq = metaStore.get(key);
-                metaReq.onerror = () => tx.abort();
-                metaReq.onsuccess = () => {
-                    if (metaReq.result) result.status = 'deleted';
-                    // Scan folder records and maps for this media type only. Media keys can collide
-                    // across Song/Video/Photo, so a map-only scan would remove unrelated memberships.
+                const deleteMediaStores = () => Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
+                const tombstoneMap = (folderMap) => {
+                    if (!Array.isArray(folderMap.list)) { tx.abort(); return false; }
+                    const positions = folderMap.list.reduce((acc, entry, index) => { if (entry === key) acc.push(index); return acc; }, []);
+                    if (!positions.length) return false;
+                    positions.forEach((index) => { folderMap.list[index] = null; });
+                    folderMap.empty = folderMap.list.filter((entry) => entry == null).length;
+                    return true;
+                };
+                const fallbackScan = () => {
+                    // Repair path: scan matching folder records only when meta.folder pointers are missing/stale.
                     const cursorReq = foldersStore.openCursor();
                     cursorReq.onerror = () => tx.abort();
                     cursorReq.onsuccess = () => {
                         const cursor = cursorReq.result;
-                        if (!cursor) {
-                            Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
-                            return;
-                        }
+                        if (!cursor) { deleteMediaStores(); return; }
                         if ((cursor.value.type || 'song') !== type) { cursor.continue(); return; }
                         const mapReq = folderStore.get(cursor.key);
                         mapReq.onerror = () => tx.abort();
                         mapReq.onsuccess = () => {
                             const folderMap = mapReq.result;
-                            if (folderMap && Array.isArray(folderMap.list) && folderMap.list.includes(key)) {
-                                folderMap.list = folderMap.list.map((entry) => entry === key ? null : entry);
-                                folderMap.empty = folderMap.list.filter((entry) => entry == null).length;
-                                folderStore.put(folderMap, cursor.key);
-                            }
+                            if (folderMap && tombstoneMap(folderMap)) folderStore.put(folderMap, cursor.key);
                             cursor.continue();
                         };
                     };
+                };
+                metaReq.onerror = () => tx.abort();
+                metaReq.onsuccess = () => {
+                    const current = metaReq.result;
+                    if (current) result.status = 'deleted';
+                    const folderIds = current && current.folder && typeof current.folder === 'object' ? Object.keys(current.folder) : [];
+                    if (!folderIds.length) { fallbackScan(); return; }
+                    let pending = folderIds.length;
+                    let needsFallback = false;
+                    const finishPointers = () => {
+                        if (--pending !== 0) return;
+                        if (needsFallback) fallbackScan();
+                        else deleteMediaStores();
+                    };
+                    folderIds.forEach((folderId) => {
+                        const folderReq = foldersStore.get(folderId);
+                        folderReq.onerror = () => tx.abort();
+                        folderReq.onsuccess = () => {
+                            const folderRecord = folderReq.result;
+                            if (!folderRecord || (folderRecord.type || 'song') !== type) {
+                                needsFallback = true;
+                                finishPointers();
+                                return;
+                            }
+                            const mapReq = folderStore.get(folderId);
+                            mapReq.onerror = () => tx.abort();
+                            mapReq.onsuccess = () => {
+                                const folderMap = mapReq.result;
+                                if (!folderMap || !Array.isArray(folderMap.list)) {
+                                    needsFallback = true;
+                                    finishPointers();
+                                    return;
+                                }
+                                const pos = current.folder[folderId];
+                                const pointerMatches = Number.isInteger(pos) && pos >= 0 && pos < folderMap.list.length && folderMap.list[pos] === key;
+                                const removed = tombstoneMap(folderMap);
+                                if (removed) folderStore.put(folderMap, folderId);
+                                else needsFallback = true;
+                                if (!pointerMatches) needsFallback = true; // map/meta disagree: repair by scan
+                                finishPointers();
+                            };
+                        };
+                    });
                 };
                 return _awaitTx(tx, result);
             });
