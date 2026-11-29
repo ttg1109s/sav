@@ -462,7 +462,10 @@ const workflowVideoPlayer = {
     /** Video khác: đổi nguồn + UI trong shield, sang video kế nếu record mất. */
     _playNewVideo(request) {
         return withLoadingShield(t('common.loading.switchingSong'), () => this._swapAndShowVideo(request), false) // core/loading-shield-util.js
-            .then((status) => (VIDEO_AFTER_SHIELD_BY_STATUS[status] || VIDEO_AFTER_SHIELD_BY_STATUS.loaded)());
+            .then((status) => {
+                if (status === LOADING_SHIELD_BUSY) return; // lượt chuyển video bị chặn do tác vụ khác đang chạy
+                return (VIDEO_AFTER_SHIELD_BY_STATUS[status] || VIDEO_AFTER_SHIELD_BY_STATUS.loaded)();
+            });
     },
 
     /** Thân shield: đổi nguồn (`beforePlay` dựng/nối audio graph ĐÚNG vị trí; ẩn video tới 'playing' CHỈ lần VÀO mode;
