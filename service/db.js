@@ -568,65 +568,25 @@
                 const metaReq = metaStore.get(key);
                 metaReq.onerror = () => tx.abort();
                 metaReq.onsuccess = () => {
-                    const current = metaReq.result;
-                    if (current) result.status = 'deleted';
-                    const folderIds = current && current.folder ? Object.keys(current.folder) : [];
-                    const maps = new Array(folderIds.length);
-                    if (!folderIds.length) {
-                        Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
-                        return;
-                    }
-                    let pending = folderIds.length;
-                    folderIds.forEach((folderId, index) => {
-                        const req = folderStore.get(folderId);
-                        req.onerror = () => tx.abort();
-                        req.onsuccess = () => {
-                            const map = req.result;
-                            maps[index] = map;
-                            if (--pending !== 0) return;
-                            folderIds.forEach((id, i) => {
-                                const folderMap = maps[i];
-                                if (!folderMap) return; // folder đã bị xoá, metadata media stale
-                                if (!Array.isArray(folderMap.list)) { tx.abort(); return; }
-                                const pos = current.folder[id];
-                                const positions = Number.isInteger(pos) && pos >= 0 && pos < folderMap.list.length && folderMap.list[pos] === key
-                                    ? [pos]
-                                    : folderMap.list.reduce((acc, entry, index) => { if (entry === key) acc.push(index); return acc; }, []);
-                                if (!positions.length) return; // đã tombstone hoặc map stale
-                                positions.forEach((index) => { folderMap.list[index] = null; });
+                    if (metaReq.result) result.status = 'deleted';
+                    // Scan every folder map, not only meta.folder pointers: this also repairs ghost
+                    // memberships left by legacy/partial failures or stale metadata.
+                    const cursorReq = folderStore.openCursor();
+                    cursorReq.onerror = () => tx.abort();
+                    cursorReq.onsuccess = () => {
+                        const cursor = cursorReq.result;
+                        if (cursor) {
+                            const folderMap = cursor.value;
+                            if (Array.isArray(folderMap.list) && folderMap.list.includes(key)) {
+                                folderMap.list = folderMap.list.map((entry) => entry === key ? null : entry);
                                 folderMap.empty = folderMap.list.filter((entry) => entry == null).length;
-                                folderStore.put(folderMap, id);
-                            });
-                            Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
-                        };
-                    });
-                };
-                return _awaitTx(tx, result);
-            });
-        }
-
-        /**
-         * Clear một media type + reset membership maps của đúng loại folder trong cùng transaction.
-         * Folder records/settings/index vẫn giữ nguyên; folder_song và media meta không bị lệch sau clear.
-         */
-        function clearAllMediaAndFolderMapsAtomic(type) {
-            const names = MEDIA_STORES_BY_TYPE[type];
-            return makeMultiStoreAccessor([...Object.values(names), 'folders', 'folder_song'])('readwrite', (tx) => {
-                const folders = tx.objectStore('folders');
-                const maps = tx.objectStore('folder_song');
-                const result = { status: 'ok', clearedFolderCount: 0 };
-                Object.values(names).forEach((storeName) => tx.objectStore(storeName).clear());
-                const cursorReq = folders.openCursor();
-                cursorReq.onerror = () => tx.abort();
-                cursorReq.onsuccess = () => {
-                    const cursor = cursorReq.result;
-                    if (!cursor) return;
-                    const record = cursor.value;
-                    if ((record.type || 'song') === type) {
-                        maps.put({ list: [], empty: 0 }, cursor.key);
-                        result.clearedFolderCount++;
-                    }
-                    cursor.continue();
+                                cursor.update(folderMap);
+                            }
+                            cursor.continue();
+                            return;
+                        }
+                        Object.values(names).forEach((storeName) => tx.objectStore(storeName).delete(key));
+                    };
                 };
                 return _awaitTx(tx, result);
             });
