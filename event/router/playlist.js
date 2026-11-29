@@ -301,6 +301,22 @@ const routerPlaylist = (() => {
                 break;
             }
 
+            // Google Drive scaffolding: UI actions routed to workflow; OAuth/scan are intentionally status-only for now.
+            case 'playlist.sourceProvider.change': {
+                workflowPlaylist.changeSourceProvider(msg.payload.provider);
+                break;
+            }
+
+            case 'playlist.drive.connect.click': {
+                workflowPlaylist.driveConnectStatus();
+                break;
+            }
+
+            case 'playlist.drive.scan.click': {
+                workflowPlaylist.driveScanStatus();
+                break;
+            }
+
             // ===================== Filter (nút duration dùng time picker) =====================
 
             // totalTime/duration dùng time picker h:m:s.
