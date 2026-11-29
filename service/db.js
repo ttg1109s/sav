@@ -409,6 +409,7 @@
                     if (--pending !== 0) return;
                     const map = mapReq.result;
                     if (!map || !folderReq.result) { result.status = 'notFound'; return; }
+                    if ((folderReq.result.type || 'song') !== type) { result.status = 'typeMismatch'; return; }
                     if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return; }
                     // Process in input order. Existing position is restored for tombstoned membership.
                     for (let i = 0; i < keys.length; i++) {
@@ -466,7 +467,8 @@
                     if (--pending !== 0) return;
                     const map = mapReq.result;
                     if (!map || !folderReq.result) { result.status = 'notFound'; return; }
-                    if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return; }
+                    if ((folderReq.result.type || 'song') !== type) { result.status = 'typeMismatch'; return; }
+                    if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return;}
                     keys.forEach((key, index) => {
                         const meta = metas[index];
                         const oldPosition = meta && meta.folder ? meta.folder[folderId] : undefined;
