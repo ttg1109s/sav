@@ -96,6 +96,7 @@ const STORAGE_REPORT_MESSAGE_BY_KIND = {
     downloadAndDelete: (report, scope) => tFormat('fileManager.song.storageAction.doneDownloadAndDelete', { scope }),
     downloadOnly: () => t('fileManager.song.storageAction.doneDownloadOnly'),
     deleteOnly: (report, scope) => tFormat('fileManager.song.storageAction.doneDeleteOnly', { scope }),
+    busy: () => t('fileManager.song.storageAction.busySkipped'),
 };
 
 /** Bài đang phát lúc xoá thư viện Song: dừng + gỡ nguồn (gỡ nguồn khi không có bài sẽ bắn 'error' giả). */
@@ -344,9 +345,10 @@ const workflowFileManagerStorage = {
 
     async _clearSongLibrary() {
         const shieldResult = await withLoadingShield(t('common.storage.deletingData'), () => this.clearAllStoredData());
-        if (shieldResult === LOADING_SHIELD_BUSY) return;
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         await workflowFolder.clearAllItems(); // event/workflow/folder.js
         await this._resetSongScopeAfterClear();
+        return { status: 'ok' };
     },
 
     /** Đang Scope 1 folder Song -> bỏ Scope (folder đã rỗng). */
@@ -357,16 +359,18 @@ const workflowFileManagerStorage = {
 
     async _clearVideoLibrary() {
         const shieldResult = await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaOfType('video'); workflowListenStats.forgetType('video'); }); // service/db.js
-        if (shieldResult === LOADING_SHIELD_BUSY) return;
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         const { isVideoPlayerMode, activeMediaSource } = appState.get(['isVideoPlayerMode', 'activeMediaSource']);
         await VIDEO_PLAYER_EXIT_BY_ACTIVE[!!isVideoPlayerMode]();
         BROWSING_PLAYLIST_CLEAR_BY_MATCH[activeMediaSource === 'video']();
+        return { status: 'ok' };
     },
 
     async _clearPhotoLibrary() {
         const shieldResult = await withLoadingShield(t('common.storage.deletingData'), async () => { await clearAllMediaOfType('photo'); workflowListenStats.forgetType('photo'); });
-        if (shieldResult === LOADING_SHIELD_BUSY) return;
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         BROWSING_PLAYLIST_CLEAR_BY_MATCH[appState.get('activeMediaSource') === 'photo']();
+        return { status: 'ok' };
     },
 
     _clearBrowsingPlaylist() {
@@ -380,7 +384,9 @@ const workflowFileManagerStorage = {
     async _runStorageActionForSource(mediaType, downloadEnabled, deleteEnabled) {
         const source = STORAGE_SOURCE_BY_TYPE[mediaType];
         const result = await STORAGE_DOWNLOAD_BY_ENABLED[downloadEnabled](mediaType, source);
-        await STORAGE_CLEAR_BY_ALLOWED[shouldClearStorageSource(deleteEnabled, result.status)](source); // core/storage-manager.js
+        if (result.status === 'busy') return result;
+        const clearResult = await STORAGE_CLEAR_BY_ALLOWED[shouldClearStorageSource(deleteEnabled, result.status)](source); // core/storage-manager.js
+        if (clearResult && clearResult.status === 'busy') return { status: 'busy' };
         return result;
     },
 
