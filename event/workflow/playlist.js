@@ -311,6 +311,8 @@ const workflowPlaylist = {
         const key = this._takePlaybackErrorKey();
         if (!key) return; // guard: không có modal nào mở
         await withLoadingShield(t('common.loading.deleting'), async () => {
+            const record = await getMediaMeta('song', key); // service/db.js — meta.folder cần để dọn membership
+            if (record) await workflowFolder.removeItemFromAllFolders(record); // event/workflow/folder.js
             await deleteMediaRecord('song', key); // service/db.js
             workflowListenStats.forget('song', key); // event/workflow/listen-stats.js
             workflowPlaylistOrder.removeKeyFromDisplay(key); // event/workflow/playlist-order.js
@@ -859,7 +861,10 @@ const workflowPlaylist = {
         if (fileArray.length === 0) { await this._alertFailedFiles(oversizedFiles); return; }
 
         const uploadedImageKeys = [];
+        const failedFilenames = [];
+        let shieldExecuted = false;
         await withLoadingShield(tFormat('common.upload.loadingProgress', { done: 1, total: fileArray.length }), async () => {
+            shieldExecuted = true;
             for (let i = 0; i < fileArray.length; i++) {
                 const file = fileArray[i];
                 setLoadingShieldText(tFormat('common.upload.loadingProgress', { done: i + 1, total: fileArray.length })); // core/loading-shield-util.js
@@ -871,14 +876,19 @@ const workflowPlaylist = {
                     eventBus.send({ router: 'mediaInUse', type: 'mediaInUse.contentReplaced', payload: { type: 'photo', key: imageKey } }); // trùng tên = ghi đè
                     uploadedImageKeys.push(imageKey);
                 } catch (err) {
+                    failedFilenames.push(file.name);
                     console.error(`[uploadPhotos] resize/lưu thất bại cho file "${file.name}":`, err);
                 }
             }
             await this._attachKeysToActiveFolder(uploadedImageKeys, 'photo');
         });
+        if (!shieldExecuted) return; // shield busy: không báo thành công giả cho lượt upload chưa chạy
         await this._refreshPhotoPlaylistIfActive();
         await this._alertFailedFiles(oversizedFiles);
-        await alertModal(tFormat('fileManager.photo.image.uploadSuccess', { count: uploadedImageKeys.length }));
+        if (failedFilenames.length > 0) {
+            await alertModal(tFormat('fileManager.video.uploadSkipped', { count: failedFilenames.length, names: renderUploadSkippedNamesHtml(failedFilenames) }), { title: t('fileManager.video.uploadSkippedTitle') });
+        }
+        if (uploadedImageKeys.length > 0) await alertModal(tFormat('fileManager.photo.image.uploadSuccess', { count: uploadedImageKeys.length }));
     },
 
     /** Nguồn đang là Photo -> nạp lại đúng phạm vi đang nhớ (Filter + render). */
@@ -1215,29 +1225,45 @@ const workflowPlaylist = {
         if (keys.length === 0) return;
         await CURRENT_RELEASE_BY_BULK_DELETE[resolveBulkDeleteRelease(keys, currentKey, mediaType)](); // core/playlist/bulk-actions.js — trước khi hiện shield
 
-        let deletedCount = 0;
+        const deletedKeys = [];
+        const failedKeys = [];
+        let shieldExecuted = false;
         await withLoadingShield(t('common.loading.deleting'), async () => {
+            shieldExecuted = true;
             const { getRecord, deleteRecord } = MEDIA_DELETE_ACCESSOR[mediaType];
-            const deletedKeys = [];
             for (const key of keys) {
-                const record = await getRecord(key);
-                if (!record) continue; // guard: đã bị xoá từ trước — không chặn cả lô
-                await workflowFolder.removeItemFromAllFolders(record); // event/workflow/folder.js
-                await deleteRecord(key);
-                workflowListenStats.forget(mediaType, key); // event/workflow/listen-stats.js
-                deletedKeys.push(key);
+                try {
+                    const record = await getRecord(key);
+                    if (!record) continue; // guard: đã bị xoá từ trước — không chặn cả lô
+                    await workflowFolder.removeItemFromAllFolders(record); // event/workflow/folder.js
+                    await deleteRecord(key);
+                    workflowListenStats.forget(mediaType, key); // event/workflow/listen-stats.js
+                    deletedKeys.push(key);
+                } catch (err) {
+                    failedKeys.push(key);
+                    console.error(`[deleteSelectedMedia] Xoá thất bại ${mediaType} "${key}":`, err);
+                }
             }
-            deletedCount = deletedKeys.length;
+        });
+
+        // Shield có thể busy và bỏ qua callback; chỉ reconcile khi operation thật sự chạy.
+        if (!shieldExecuted) return;
+        try {
             const { playlistOrder, displayOrder } = appState.get(['playlistOrder', 'displayOrder']);
             removeKeysFromDisplayState(deletedKeys, playlistOrder, displayOrder); // core/playlist/bulk-actions.js
             workflowPlaylistOrder.updateShuffleArray(); // event/workflow/playlist-order.js
             workflowPlaylistOrder.recomputeRenderOrder();
             workflowPlaylistRender.renderPlaylistDiff(); // event/workflow/playlist-render.js
             workflowPlaylistRender.syncEmptyState();
-        });
-
-        this._exitSelectionMode();
-        await alertModal(tFormat('playlistView.selection.deleteSuccess', { count: deletedCount }));
+        } finally {
+            this._exitSelectionMode();
+        }
+        if (failedKeys.length) {
+            await alertModal(tFormat('playlistView.selection.deleteSuccess', { count: deletedKeys.length }));
+            console.warn('[deleteSelectedMedia] Các key xoá thất bại:', failedKeys);
+        } else {
+            await alertModal(tFormat('playlistView.selection.deleteSuccess', { count: deletedKeys.length }));
+        }
     },
 
     /** "Gỡ khỏi thư mục" (chọn nhiều) — gỡ khỏi danh sách của folder đang Scope, không đụng thư viện (khác
