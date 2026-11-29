@@ -1331,6 +1331,63 @@ const workflowPlaylist = {
         await workflowPlaylistScope.applyAllSongsScope(mediaType);
     },
 
+    // ===================== Google Drive integration scaffold =====================
+
+    /** Provider selection is UI-only until source-aware Playlist loading is implemented. */
+    changeSourceProvider(provider) {
+        const normalized = provider === 'drive' ? 'drive' : 'local';
+        workflowPlaylist._setDriveUiStatus({
+            status: normalized === 'drive' ? 'oauth_not_configured' : 'local_selected',
+            provider: normalized,
+            message: normalized === 'drive' ? 'Google Drive OAuth is not configured yet.' : 'Local media source selected.',
+        });
+        return { status: 'provider_selected', provider: normalized };
+    },
+
+    /** Placeholder connection check. This deliberately does not fake OAuth success. */
+    driveConnectStatus() {
+        const result = {
+            status: 'oauth_not_configured',
+            provider: 'google_drive',
+            connected: false,
+            message: 'OAuth client configuration is not available in this build.',
+        };
+        workflowPlaylist._setDriveUiStatus(result);
+        console.info('[playlist.drive.connect]', JSON.stringify(result));
+        return result;
+    },
+
+    /** Placeholder scan status JSON; no Drive API request is performed yet. */
+    driveScanStatus() {
+        const result = {
+            status: 'not_connected',
+            provider: 'google_drive',
+            scanned: 0,
+            added: 0,
+            updated: 0,
+            skipped: 0,
+            ignored: 0,
+            message: 'Connect Google Drive before scanning. OAuth/Drive API integration is not configured yet.',
+        };
+        workflowPlaylist._setDriveUiStatus(result);
+        console.info('[playlist.drive.scan]', JSON.stringify(result));
+        return result;
+    },
+
+    /** UI feedback for the scaffold; JSON status is also logged for development. */
+    _setDriveUiStatus(result) {
+        const statusEl = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-status');
+        const resultEl = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-result');
+        if (statusEl) {
+            statusEl.textContent = result.status || 'unknown';
+            statusEl.removeAttribute('data-i18n');
+        }
+        if (resultEl) {
+            resultEl.textContent = JSON.stringify(result, null, 2);
+            resultEl.classList.remove('hidden');
+        }
+    },
+
     // ===================== Đổi Nguồn (Song/Video/Photo) =====================
 
     /**
