@@ -109,9 +109,10 @@ const workflowTheme = {
         if (!picker) return; // picker đã đóng (race hiếm)
         const key = payload[picker.tileDataKey];
         this._teardownMediaPicker();
-        await withLoadingShield(t('common.loading.savingImageBg'), async () => { // core/loading-shield-util.js
+        const shieldResult = await withLoadingShield(t('common.loading.savingImageBg'), async () => { // core/loading-shield-util.js
             await this._applyPickedMedia(kind, key);
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
         workflowAppSettings._renderTheme(); // event/workflow/app-settings.js
     },
 
