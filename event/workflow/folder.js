@@ -28,10 +28,10 @@ const FOLDER_TILE_CLICK_BY_HOLD_FIRED = {
 
 // Ghi 1 trường cài đặt của folder — khoá = tên trường phía Workflow gọi.
 const FOLDER_SETTING_WRITER_BY_FIELD = { // core/file-manager/folder.js
-    readOnly: (record, value) => setFolderReadOnlyFlag(record, value),
-    hidden: (record, value) => setFolderExcludeFlag(record, value),
-    applyFilter: (record, value) => setFolderApplyFilterFlag(record, value),
-    filterConfig: (record, value) => setFolderFilterConfig(record, value),
+    readOnly: (folderId, value) => setFolderReadOnlyFlag(folderId, value),
+    hidden: (folderId, value) => setFolderExcludeFlag(folderId, value),
+    applyFilter: (folderId, value) => setFolderApplyFilterFlag(folderId, value),
+    filterConfig: (folderId, value) => setFolderFilterConfig(folderId, value),
 };
 
 const workflowFolder = {
@@ -88,14 +88,9 @@ const workflowFolder = {
      * @param {string} folderId @param {string} name
      * @returns {Promise<{status: 'notFound'|'duplicateName'|'ok'}>} */
     async rename(folderId, name) {
-        const record = await getFolderRecord(folderId); // service/db.js
-        if (!record) return { status: 'notFound' };
-        const folderIndex = await getMeta('folderIndex'); // service/db.js
-        const sameTypeFolders = await this._readFolders(pickFolderIndexIdsOfType(folderIndex, record.type)); // core/file-manager/folder.js
-        if (isFolderNameTaken(sameTypeFolders, name, folderId)) return { status: 'duplicateName' }; // core/file-manager/folder.js
-        await renameFolder(record, name); // core/file-manager/folder.js
-        await workflowPlaylistScope.syncActiveFolderBadge(); // event/workflow/playlist-scope.js
-        return { status: 'ok' };
+        const result = await renameFolder(folderId, name); // core/file-manager/folder.js — atomic uniqueness + existence
+        if (result.status === 'ok') await workflowPlaylistScope.syncActiveFolderBadge(); // event/workflow/playlist-scope.js
+        return result;
     },
 
     /** Xoá folder (dọn `meta.folder` của item, folder_song, record, folderIndex, ghi deletedFolderIds). Folder_song đã mất
@@ -109,9 +104,9 @@ const workflowFolder = {
     /** Ghi 1 trường cài đặt (`readOnly` | `hidden` | `applyFilter` | `filterConfig`). Folder vừa bị xoá -> bỏ qua.
      * @param {string} folderId @param {'readOnly'|'hidden'|'applyFilter'|'filterConfig'} field @param {*} value */
     async writeSetting(folderId, field, value) {
-        const record = await getFolderRecord(folderId); // service/db.js
-        if (!record) return; // guard: folder vừa bị xoá
-        await FOLDER_SETTING_WRITER_BY_FIELD[field](record, value);
+        const writer = FOLDER_SETTING_WRITER_BY_FIELD[field];
+        if (!writer) return { status: 'invalidField' };
+        return writer(folderId, value); // core/file-manager/folder.js + atomic DB update
     },
 
     // ============================== Thành viên ==============================
