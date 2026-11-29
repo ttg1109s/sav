@@ -92,9 +92,10 @@ const workflowAppBoot = {
     async _resumeInterruptedClearAll(mediaSource) {
         if (mediaSource !== 'song') return; // guard
         if (!(await getMeta('clearingInProgress'))) return; // guard — service/db.js
-        await withLoadingShield(t('common.playlist.cleaningUpPrevious'), async () => { // core/loading-shield-util.js
+        const shieldResult = await withLoadingShield(t('common.playlist.cleaningUpPrevious'), async () => { // core/loading-shield-util.js
             await workflowFileManagerStorage.clearAllStoredData(); // event/workflow/file-manager-storage.js
         });
+        if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' }; // giữ clearingInProgress để boot sau tiếp tục recovery
     },
 
     /** Đọc Scope SAU bước Clear All dở dang (bước đó có thể xoá Scope đang nhớ). @param {string} mediaSource */
