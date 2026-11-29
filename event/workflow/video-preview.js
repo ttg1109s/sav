@@ -1039,9 +1039,7 @@ const workflowVideoPreview = {
         const scope = await getMeta('activePlayListFolder'); // service/db.js
         const folderId = scope && scope.video;
         if (!folderId) return; // guard: đang ở view "Tất cả"
-        const folderMap = await getFolderSongMap(folderId); // service/db.js
-        if (!folderMap) return; // guard: folder không còn
-        await addSongsToFolder([newKey], folderId, 'video', folderMap); // core/file-manager/folder.js
+        await addSongsToFolder([newKey], folderId, 'video'); // core/file-manager/folder.js — atomic read/write
     },
 
     // ===================== Đóng modal =====================
