@@ -97,6 +97,7 @@ const STORAGE_REPORT_MESSAGE_BY_KIND = {
     downloadOnly: () => t('fileManager.song.storageAction.doneDownloadOnly'),
     deleteOnly: (report, scope) => tFormat('fileManager.song.storageAction.doneDeleteOnly', { scope }),
     busy: () => t('fileManager.song.storageAction.busySkipped'),
+    partialBusy: () => t('fileManager.song.storageAction.partialBusy'),
 };
 
 /** Bài đang phát lúc xoá thư viện Song: dừng + gỡ nguồn (gỡ nguồn khi không có bài sẽ bắn 'error' giả). */
