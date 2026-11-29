@@ -340,6 +340,7 @@
         }
 
         function addMediaToFolderAtomic(type, keys, folderId) {
+            keys = [...new Set(keys)];
             if (!keys.length) return Promise.resolve({ status: 'ok', addedCount: 0 });
             const mediaStoreName = MEDIA_STORES_BY_TYPE[type].meta;
             return makeMultiStoreAccessor([mediaStoreName, 'folder_song'])('readwrite', (tx) => {
@@ -363,14 +364,15 @@
                         const position = hasPosition ? folder[folderId] : map.list.length;
                         folder[folderId] = position;
                         map.list[position] = keys[i];
-                        if (hasPosition) map.empty = Math.max(0, (map.empty || 0) - 1);
-                        result.addMediaMeta = result.addMediaMeta || 0;
+                        if (hasPosition) {
+                            const emptyCount = Number.isInteger(map.empty) ? map.empty : map.list.filter((entry) => entry == null).length;
+                            map.empty = Math.max(0, emptyCount - 1);
+                        }
                         mediaStore.put({ ...meta, folder }, keys[i]);
                         result.addedCount++;
                     }
                     mapStore.put(map, folderId);
                     result.map = map;
-                    delete result.addMediaMeta;
                 };
                 mapReq.onerror = () => { tx.abort(); };
                 mapReq.onsuccess = finish;
@@ -384,6 +386,7 @@
         }
 
         function removeMediaFromFolderAtomic(type, keys, folderId) {
+            keys = [...new Set(keys)];
             if (!keys.length) return Promise.resolve({ status: 'ok', removedCount: 0 });
             return makeMultiStoreAccessor([MEDIA_STORES_BY_TYPE[type].meta, 'folder_song'])('readwrite', (tx) => {
                 const mediaStore = tx.objectStore(MEDIA_STORES_BY_TYPE[type].meta);
@@ -401,7 +404,8 @@
                         const pos = meta.folder[folderId];
                         if (map.list[pos] == null) continue;
                         map.list[pos] = null;
-                        map.empty = (map.empty || 0) + 1;
+                        const emptyCount = Number.isInteger(map.empty) ? map.empty : map.list.filter((entry) => entry == null).length;
+                        map.empty = emptyCount + 1;
                         result.removedCount++;
                     }
                     mapStore.put(map, folderId);
