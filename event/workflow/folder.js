@@ -116,7 +116,7 @@ const workflowFolder = {
      * @returns {Promise<object|null>} folder_song SAU khi gỡ (null = folder không còn) */
     async removeItems(keys, folderId, mediaType) {
         const result = await removeSongsFromFolder(keys, folderId, mediaType); // core/file-manager/folder.js — atomic read/update
-        if (result.status === 'invalidFolderMap') throw new Error(`[workflowFolder.removeItems] folder "${folderId}" có map không hợp lệ.`);
+        if (result.status === 'invalidFolderMap' || result.status === 'typeMismatch') throw new Error(`[workflowFolder.removeItems] folder "${folderId}" có map/type không hợp lệ.`);
         return result.status === 'notFound' ? null : result.map;
     },
 
