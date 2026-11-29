@@ -179,18 +179,32 @@ const eventBus = (() => {
             console.warn('[eventBus] send() bị bỏ qua: message thiếu field "router" hợp lệ.', msg);
             return;
         }
-        if (isBlocked(msg.type, msg.payload)) {
-            return; // bị chặn ĐÚNG THIẾT KẾ theo event/block.js — im lặng, KHÔNG console.warn (không phải lỗi)
-        }
+        if (isBlocked(msg.type, msg.payload)) return;
         const router = routers.get(msg.router);
         if (!router) {
-            // NO-OP theo đúng quy ước — không throw, chỉ log để dễ dò lúc dev (vd router chưa nạp
-            // xong do sai thứ tự <script>, hoặc đánh máy sai tên router).
             console.warn(`[eventBus] send() không tìm thấy router đã đăng ký tên "${msg.router}" — message bị bỏ qua (no-op).`, msg);
             return;
         }
-        router.handle(msg);
+        router.handle(msg); // Event API: giữ fire-and-forget semantics
     }
 
-    return { register, registerBlock, evalCondition, send };
+    /**
+     * Command API cho operation cần await kết quả: block/missing-router được trả status rõ,
+     * lỗi handler propagate tới caller; không đổi semantics của send() dành cho event.
+     * @returns {Promise<{status:'blocked'|'routerNotFound'|'completed', value?:*}>}
+     */
+    async function sendCommand(msg) {
+        if (!msg || typeof msg.router !== 'string' || typeof msg.type !== 'string') {
+            throw new TypeError('[eventBus] sendCommand() yêu cầu message có router/type hợp lệ.');
+        }
+        if (isBlocked(msg.type, msg.payload)) return { status: 'blocked' };
+        const router = routers.get(msg.router);
+        if (!router) {
+            console.warn(`[eventBus] sendCommand() không tìm thấy router "${msg.router}".`, msg);
+            return { status: 'routerNotFound' };
+        }
+        return { status: 'completed', value: await router.handle(msg) };
+    }
+
+    return { register, registerBlock, evalCondition, send, sendCommand };
 })();
