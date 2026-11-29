@@ -675,7 +675,9 @@ const workflowPlaylist = {
      * @returns {Promise<{status: 'notFound'|'ok', addedCount: number}>}
      */
     async addMediaToFolder(keys, folderId, mediaType) {
-        return addSongsToFolder(keys, folderId, mediaType); // core/file-manager/folder.js — atomic read/write
+        const result = await addSongsToFolder(keys, folderId, mediaType); // core/file-manager/folder.js — atomic read/write
+        if (result.status === 'invalidFolderMap') throw new Error(`[workflowPlaylist.addMediaToFolder] folder "${folderId}" có map không hợp lệ.`);
+        return result;
     },
 
     /** Đang Scope 1 folder của `mediaType` thì gắn mọi key vừa nạp (mới hoặc ghi đè) vào folder đó — 1 lượt. Đọc theo
@@ -1069,8 +1071,8 @@ const workflowPlaylist = {
         const { activeMediaSource: mediaType, activePlayListFolder } = appState.get(['activeMediaSource', 'activePlayListFolder']);
         await this._openFolderPickerDrawer(async (folderId) => {
             const shieldResult = await withLoadingShield(t('common.loading.savingInfo'), () => this.addMediaToFolder([key], folderId, mediaType));
-            if (shieldResult === LOADING_SHIELD_BUSY) return;
-            await alertModal(tFormat(FOLDER_ADD_SUCCESS_KEY_BY_TYPE[mediaType], { count: 1 }));
+            if (shieldResult === LOADING_SHIELD_BUSY || !shieldResult || shieldResult.status !== 'ok') return;
+            await alertModal(tFormat(FOLDER_ADD_SUCCESS_KEY_BY_TYPE[mediaType], { count: shieldResult.addedCount }));
         }, { folders: await this._listFoldersForAddPicker(mediaType, activePlayListFolder[mediaType]) });
     },
 
@@ -1081,9 +1083,9 @@ const workflowPlaylist = {
         if (keys.length === 0) return;
         await this._openFolderPickerDrawer(async (folderId) => {
             const shieldResult = await withLoadingShield(t('common.loading.savingInfo'), () => this.addMediaToFolder(keys, folderId, mediaType));
-            if (shieldResult === LOADING_SHIELD_BUSY) return;
+            if (shieldResult === LOADING_SHIELD_BUSY || !shieldResult || shieldResult.status !== 'ok') return;
             this._exitSelectionMode();
-            await alertModal(tFormat(FOLDER_ADD_SUCCESS_KEY_BY_TYPE[mediaType], { count: keys.length }));
+            await alertModal(tFormat(FOLDER_ADD_SUCCESS_KEY_BY_TYPE[mediaType], { count: shieldResult.addedCount }));
         }, { folders: await this._listFoldersForAddPicker(mediaType, activePlayListFolder[mediaType]) });
     },
 
