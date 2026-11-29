@@ -358,6 +358,7 @@ const LANG_PATCH_SUBTITLE_SETTINGS = {
     'settingsPlaylistBg.mediaSource.providerLabel': 'Media Source',
     'settingsPlaylistBg.mediaSource.local': 'Local',
     'settingsPlaylistBg.mediaSource.drive': 'Google Drive',
+    'settingsPlaylistBg.drive.clientIdLabel': 'Google OAuth Web Client ID',
     'settingsPlaylistBg.drive.statusLabel': 'Drive status',
     'settingsPlaylistBg.drive.notConfigured': 'Not connected / not configured',
     'settingsPlaylistBg.drive.connect': 'Connect',
