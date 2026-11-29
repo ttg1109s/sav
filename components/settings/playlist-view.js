@@ -34,8 +34,7 @@ const TPL_SETTINGS_PLAYLIST_VIEW = `
         <div>
             <h3 class="text-xs font-bold uppercase tracking-widest mb-2 ml-2" data-uitk="accentText" data-i18n="settingsPlaylistBg.sectionTitle">${t('settingsPlaylistBg.sectionTitle')}</h3>
             <div class="rounded-2xl flex flex-col overflow-hidden" data-uitk="cardBg cardBorder">
-                <!-- Media Type (Song/Video/Photo) — giữ nguyên semantics, state và event hiện có.
-                     Media Source hiện chỉ hiển thị Local; chưa có state/provider hay event riêng. -->
+                <!-- Media Type (Song/Video/Photo) giữ nguyên legacy event/state; Media Source là provider Local/Drive riêng. -->
                 <div class="flex justify-between items-center p-4 border-b" data-uitk="dividerBorder cardHoverBg">
                     <span class="text-sm font-medium truncate" data-i18n="settingsPlaylistBg.mediaType.label">${t('settingsPlaylistBg.mediaType.label')}</span>
                     <select id="setting-playlist-media-source" class="rounded-lg px-2 py-1.5 text-xs outline-none w-32 text-right" data-uitk="inputBg inputBorder inputText">
@@ -46,7 +45,21 @@ const TPL_SETTINGS_PLAYLIST_VIEW = `
                 </div>
                 <div class="flex justify-between items-center p-4 border-b" data-uitk="dividerBorder cardHoverBg">
                     <span class="text-sm font-medium truncate" data-i18n="settingsPlaylistBg.mediaSource.providerLabel">${t('settingsPlaylistBg.mediaSource.providerLabel')}</span>
-                    <span class="text-xs font-medium px-2 py-1 rounded-lg" data-uitk="textSecondary" data-i18n="settingsPlaylistBg.mediaSource.local">${t('settingsPlaylistBg.mediaSource.local')}</span>
+                    <select id="setting-playlist-source-provider" class="rounded-lg px-2 py-1.5 text-xs outline-none w-32 text-right" data-uitk="inputBg inputBorder inputText">
+                        <option value="local" data-i18n="settingsPlaylistBg.mediaSource.local">${t('settingsPlaylistBg.mediaSource.local')}</option>
+                        <option value="drive" data-i18n="settingsPlaylistBg.mediaSource.drive">${t('settingsPlaylistBg.mediaSource.drive')}</option>
+                    </select>
+                </div>
+                <div id="setting-playlist-drive-panel" class="p-4 border-b flex flex-col gap-3" data-uitk="dividerBorder cardHoverBg">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-sm font-medium" data-i18n="settingsPlaylistBg.drive.statusLabel">${t('settingsPlaylistBg.drive.statusLabel')}</span>
+                        <span id="setting-playlist-drive-status" class="text-xs" data-uitk="textSecondary" data-i18n="settingsPlaylistBg.drive.notConfigured">${t('settingsPlaylistBg.drive.notConfigured')}</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="setting-playlist-drive-connect" type="button" class="flex-1 rounded-xl px-3 py-2 text-xs font-semibold" data-uitk="btnSecondaryBg btnSecondaryText btnSecondaryBorder" data-i18n="settingsPlaylistBg.drive.connect">${t('settingsPlaylistBg.drive.connect')}</button>
+                        <button id="setting-playlist-drive-scan" type="button" class="flex-1 rounded-xl px-3 py-2 text-xs font-semibold" data-uitk="btnPrimaryBg btnPrimaryText" data-i18n="settingsPlaylistBg.drive.scan">${t('settingsPlaylistBg.drive.scan')}</button>
+                    </div>
+                    <pre id="setting-playlist-drive-result" class="text-xs whitespace-pre-wrap break-words rounded-lg p-2 hidden" data-uitk="rowBg textSecondary"></pre>
                 </div>
                 <div class="flex justify-between items-center p-4 border-b" data-uitk="dividerBorder cardHoverBg">
                     <span class="text-sm font-medium truncate" data-i18n="settingsPlaylistBg.viewMode.label">${t('settingsPlaylistBg.viewMode.label')}</span>
