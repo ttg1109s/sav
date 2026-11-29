@@ -350,8 +350,14 @@ const LANG_PATCH_SUBTITLE_SETTINGS = {
     'settingsPlaylistBg.viewMode.label': 'View',
     'settingsPlaylistBg.viewMode.list': 'List',
     'settingsPlaylistBg.viewMode.grid': 'Grid',
-    // MỚI (ver12 "Song/Video Unification", Batch 1) — select "Nguồn" (Song/Video).
-    'settingsPlaylistBg.mediaSource.label': 'Source',
+    // Playlist browsing dimension: media kind remains Song / Video / Photo.
+    'settingsPlaylistBg.mediaType.label': 'Media Type',
+    // Keep the legacy key for compatibility with any existing references.
+    'settingsPlaylistBg.mediaSource.label': 'Media Type',
+    // Provider dimension is intentionally informational until another provider is implemented.
+    'settingsPlaylistBg.mediaSource.providerLabel': 'Media Source',
+    'settingsPlaylistBg.mediaSource.local': 'Local',
+    // Existing media-type options keep their keys for current state/event consumers.
     'settingsPlaylistBg.mediaSource.song': 'Song',
     'settingsPlaylistBg.mediaSource.video': 'Video',
     // MỚI (hợp nhất Photo vào Playlist).
