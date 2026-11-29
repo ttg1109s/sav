@@ -154,7 +154,10 @@ const workflowPlayer = {
     _playNewSong(key, switchScreen) {
         workflowWakeLock.request();
         return withLoadingShield(t('common.loading.switchingSong'), () => this._loadSong(key, switchScreen), false) // core/loading-shield-util.js
-            .then((status) => (SONG_LOAD_NOTICE_BY_STATUS[status] || SONG_LOAD_NOTICE_BY_STATUS.loaded)())
+            .then((status) => {
+                if (status === LOADING_SHIELD_BUSY) return; // lệnh bị từ chối có trạng thái rõ, không báo phát thành công
+                return (SONG_LOAD_NOTICE_BY_STATUS[status] || SONG_LOAD_NOTICE_BY_STATUS.loaded)();
+            })
             .catch(async (err) => {
                 console.error(`[workflow:player] playMedia("${key}") lỗi không xác định, nhạc có thể không phát ra tiếng được:`, err);
                 const rawMsg = `${err && err.name ? err.name + ': ' : ''}${err && err.message ? err.message : String(err)}`;
