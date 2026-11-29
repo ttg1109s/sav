@@ -37,35 +37,6 @@ const workflowSettingsMisc = {
         wireDebugConsolePanelActions(panelEl); // core/settings-misc-ui.js
     },
 
-    /** Ứng với 'settingsMisc.debugConsole.forceOpen' — lối tắt cưỡng chế mở Debug Console ngay cả khi đang bị
-     * #loading-shield che (debug lúc app kẹt/treo giữa chừng 1 tác vụ). Nút kích hoạt
-     * (`#btn-loading-shield-debug`) SỐNG NGAY BÊN TRONG chính `#loading-shield` (components/loading-
-     * shield.js, z-[200]) nên LUÔN bấm được bất kể tác vụ nào đang chạy dở/treo bên dưới.
-     *
-     * KHÔNG đi qua `workflowAppSettings.navigateTo()`/`_render()` (luồng Settings > Troubleshooting
-     * bình thường) — luồng đó mở Generic Drawer ở z-index MẶC ĐỊNH (128, THẤP HƠN shield 200), mở
-     * lúc shield đang hiện sẽ bị chính shield đè kín, không thấy/không bấm được gì. Mở THẲNG qua
-     * `openGenericDrawer()` với `zIndex` ĐÈ LÊN TRÊN shield (Z_INDEX.LOADING_SHIELD + 10, service/
-     * z-index.js — chừa khoảng cách rộng, không chỉ +1, để chắc chắn overlay (zIndex-1) của Generic
-     * Drawer vẫn nằm trên shield bất kể thứ tự DOM), header CHỈ có nút Đóng (KHÔNG có Back — đây là
-     * lối tắt độc lập, không thuộc ngăn xếp điều hướng của `workflowAppSettings`), rồi tái dùng
-     * NGUYÊN `openDebugConsole()` ngay trên để vẽ danh sách log + wire nút Copy/Xoá, y hệt luồng
-     * Settings bình thường. Nút X (header mang `data-debug-force-close`) đi Listener -> Router
-     * 'settingsMisc.debugConsole.forceClose.click' -> `workflowGenericDrawerHelpers.closeFully()` — CHỈ đóng Generic
-     * Drawer, KHÔNG đụng gì tới shield/tác vụ đang chạy dở bên dưới (2 lớp hoàn toàn độc lập).
-     */
-    forceOpenDebugConsole() {
-        workflowGenericDrawerHelpers.open({ // event/workflow/generic-drawer-helpers.js — lối mở DUY NHẤT (áp theme + dọn hẹn giờ)
-            height: 'auto',
-            maxHeight: '85vh',
-            zIndex: Z_INDEX.LOADING_SHIELD + 10, // service/z-index.js
-            headerHtml: buildDrawerHeaderHtml({ title: t('settingsMisc.debugConsole.title'), closeAttrs: 'data-debug-force-close="1"' }), // components/generic-drawer.js
-            bodyHtml: renderDebugConsoleForceOpenBody(), // components/debug-console-drawer.js
-            bodyClass: 'overflow-y-auto',
-        });
-        this.openDebugConsole(); // vẽ danh sách log + wire nút Copy/Xoá — TÁI DÙNG nguyên logic có sẵn ngay trên
-    },
-
     /** Ứng với `settingsMisc.debugConsole.copy.click` (nút Copy all). */
     async copyDebugConsoleLog() {
         const text = formatDebugConsoleLogsText(getDebugConsoleLogs()); // core/debug-console.js
