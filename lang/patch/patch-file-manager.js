@@ -228,6 +228,7 @@ const LANG_PATCH_FILE_MANAGER = {
     'fileManager.song.storageAction.doneDeleteOnly': '{scope} deleted from this device.',
     'fileManager.song.storageAction.zipErrorSkippedDelete': "Couldn't build the zip file: {message}. Deletion was skipped to avoid losing data without a backup.",
     // MỚI (06/10/2026, chia zip nhiều phần) — chưa tải đủ mọi phần zip -> KHÔNG xoá dữ liệu nguồn đó.
+    'fileManager.song.storageAction.partialBusy': 'Some selected sources were skipped because another operation is already running. Other sources may have completed; review the results and retry if needed.',
     'fileManager.song.storageAction.busySkipped': 'Another operation is already running. This action was skipped; try again when it finishes.',
     'fileManager.song.storageAction.notAllDownloadedSkippedDelete': "Not every zip part was downloaded, so that data was not deleted. Run it again and download all parts to delete.",
     // ── File Manager -> Song & Video -> Folder Browser (grid folder) ──────────────────────────
