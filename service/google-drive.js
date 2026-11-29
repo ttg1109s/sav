@@ -123,6 +123,18 @@ const googleDriveService = (() => {
         });
     }
 
+    async function readIndex() {
+        const db = await openIndexDb();
+        const records = await new Promise((resolve, reject) => {
+            const tx = db.transaction(INDEX_STORE, 'readonly');
+            const request = tx.objectStore(INDEX_STORE).getAll();
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error || new Error('Drive index read failed.'));
+        });
+        db.close();
+        return records;
+    }
+
     async function upsertIndex(records) {
         const db = await openIndexDb();
         await new Promise((resolve, reject) => {
@@ -179,15 +191,34 @@ const googleDriveService = (() => {
             pageToken = data.nextPageToken || null;
         } while (pageToken);
 
+        const previous = await readIndex();
+        const previousById = new Map(previous.map(item => [item.sourceId, item]));
+        let added = 0;
+        let updated = 0;
+        let skipped = 0;
+        for (const record of records) {
+            const oldRecord = previousById.get(record.sourceId);
+            if (!oldRecord) {
+                added++;
+                continue;
+            }
+            const same = oldRecord.title === record.title
+                && oldRecord.mimeType === record.mimeType
+                && oldRecord.size === record.size
+                && oldRecord.modifiedTime === record.modifiedTime
+                && JSON.stringify(oldRecord.parentIds || []) === JSON.stringify(record.parentIds || []);
+            if (same) skipped++;
+            else updated++;
+        }
         await upsertIndex(records);
         return {
             status: 'scan_complete',
             provider: 'google_drive',
             pages,
             scanned: records.length,
-            added: records.length,
-            updated: 0,
-            skipped: 0,
+            added,
+            updated,
+            skipped,
             ignored: 0,
             byMediaType: {
                 song: records.filter(item => item.mediaType === 'song').length,
