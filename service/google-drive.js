@@ -4,24 +4,16 @@
  */
 const googleDriveService = (() => {
     const SCOPE = 'https://www.googleapis.com/auth/drive.metadata.readonly';
-    const CLIENT_ID_KEY = 'audivis.googleDrive.clientId';
+    // Configure once in source for the SAV deployment. Web Client ID is public app identity, not a secret.
+    const GOOGLE_OAUTH_CLIENT_ID = ''; // TODO: set the OAuth Web Client ID owned by SAV
+
     let accessToken = null;
     let tokenExpiresAt = 0;
     let grantedScopes = '';
     let tokenClient = null;
     const metadataIndex = new Map();
 
-    function getClientId() {
-        try { return localStorage.getItem(CLIENT_ID_KEY) || ''; } catch (_) { return ''; }
-    }
-    function setClientId(value) {
-        const normalized = String(value || '').trim();
-        try {
-            if (normalized) localStorage.setItem(CLIENT_ID_KEY, normalized);
-            else localStorage.removeItem(CLIENT_ID_KEY);
-        } catch (_) {}
-        return normalized;
-    }
+    function getClientId() { return GOOGLE_OAUTH_CLIENT_ID.trim(); }
     function isConnected() { return Boolean(accessToken && Date.now() < tokenExpiresAt); }
     function hasMetadataPermission() { return grantedScopes.split(/\\s+/).includes(SCOPE); }
     function getStatus() {
@@ -45,9 +37,9 @@ const googleDriveService = (() => {
             document.head.appendChild(script);
         });
     }
-    async function connect(clientId) {
-        const normalized = setClientId(clientId);
-        if (!normalized) throw new Error('Enter a Google OAuth Web Client ID first.');
+    async function connect() {
+        const normalized = getClientId();
+        if (!normalized) throw new Error('Google Drive OAuth is not configured in this SAV build.');
         await loadGIS();
         return new Promise((resolve, reject) => {
             tokenClient = google.accounts.oauth2.initTokenClient({ client_id: normalized, scope: SCOPE,
@@ -125,5 +117,5 @@ const googleDriveService = (() => {
             message: 'Metadata scan complete. Index is RAM-only; media content was not downloaded.' };
     }
     function clearIndex() { metadataIndex.clear(); return { cleared: true, indexedInMemory: 0 }; }
-    return { getClientId, setClientId, getStatus, connect, disconnect, scan, getIndex, queryIndex, clearIndex };
+    return { getClientId, getStatus, connect, disconnect, scan, getIndex, queryIndex, clearIndex };
 })();
