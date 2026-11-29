@@ -12,8 +12,12 @@ const BOOT_PLAYLIST_PROGRESS_BY_SOURCE = {
 
 const workflowAppBoot = {
     async boot() {
+        window.__appBootStage = 'boot-entered';
+        try {
         // App luôn mở ở Playlist: đưa sân khấu Visualizer ra khỏi cây render ngay từ đầu.
+        window.__appBootStage = 'boot-initialize-ui';
         workflowPlayerControls.offstageVisualStageOnBoot();
+        window.__appBootStage = 'boot-config';
         await workflowConfig.loadOnBoot(); // event/workflow/config.js
         // Nền App Panel + nền màu Visualizer theo config vừa nạp (media nền đã resolve/fallback trong loadOnBoot()).
         workflowTheme.repaintAppBackground(); // event/workflow/theme.js
@@ -22,6 +26,7 @@ const workflowAppBoot = {
         workflowAutoSwitchVisual.syncLockedControls(); // event/workflow/auto-switch-visual.js — khoá đổi hiệu ứng tay theo Auto-Switch đã lưu
         workflowHud.syncSpeedUI(appConfigViz.getAll().playbackSpeed); // event/workflow/hud.js — badge tốc độ trên nút Speed
         // Kích hoạt style đã lưu (nhãn icon, vizConfig, scene WebGL nếu cần).
+        window.__appBootStage = 'boot-visualizer-style';
         workflowVisualizerRender.activateCurrentStyle(); // event/workflow/visualizer-render.js
         workflowSubtitleDisplay.initFromConfig(); // event/workflow/subtitle-display.js — cờ bật/tắt, style khung, karaoke
         // Áp UI theme càng sớm càng tốt, trước khi Generic Drawer nào kịp mở; domain độc lập, không await.
@@ -30,11 +35,15 @@ const workflowAppBoot = {
         workflowAppPanelNav.paintActiveTab('media'); // event/workflow/app-panel-nav.js
         // PHẢI chạy trước `workflowVisualBg.loadPersistedSettingsOnBoot()`: migrate cấu hình Motion cũ (nhúng trong
         // `meta.visualBgConfig.slideshow`) thành preset đầu tiên và ghi `motionPresetId` vào `meta.visualBgConfig`.
+        window.__appBootStage = 'boot-motion-presets';
         await workflowMotionPresets.loadPresetsOnBoot(); // event/workflow/motion-presets.js
         // Player display (Resolution + Motion lúc phát Video/Photo) — domain độc lập.
+        window.__appBootStage = 'boot-player-display';
         await workflowPlayerDisplaySettings.loadPersistedPlayerDisplayOnBoot(); // event/workflow/player-display-settings.js
         // Pagination — nạp trước khi danh sách phân trang nào kịp dựng (mọi danh sách dựng sau boot).
+        window.__appBootStage = 'boot-pagination';
         await workflowPagination.loadPersistedPaginationOnBoot(); // event/workflow/pagination.js
+        window.__appBootStage = 'boot-recorder-config';
         await workflowRecorder.loadPersistedConfigOnBoot(); // event/workflow/recorder.js — meta.recorderConfig
         // Performance HUD: khôi phục cấu hình + bật lại nếu lần trước đang bật. Không await — độc lập.
         workflowPerfHud.loadPersistedConfigOnBoot(); // event/workflow/perf-hud.js
@@ -51,22 +60,28 @@ const workflowAppBoot = {
         // AWAIT: `workflowFolder.list()` giả định `meta.folderIndex` đã đúng — migrate xong TRƯỚC khi người dùng mở được
         // Folder Browser/Add to Folder; `activePlayListFolder` dạng cũ (string phẳng) -> {song,video,photo} TRƯỚC mọi chỗ
         // đọc field này ngay dưới.
+        window.__appBootStage = 'boot-folder-migration';
         await workflowFolder.migrateOnBoot(); // event/workflow/folder.js
         // Nạp vào appState (schema object nhờ migrate ngay trên) — mọi chỗ đọc về sau đi qua appState.
         appState.set('activePlayListFolder', (await getMeta('activePlayListFolder')) || { song: null, video: null, photo: null });
         console.log(`writer: "workflowAppBoot.boot", page: "activePlayListFolder", content: "nạp từ meta"`);
+        window.__appBootStage = 'boot-media-stats';
         await workflowListenStats.loadAll(); // event/workflow/listen-stats.js — thống kê nằm trong meta từng media
 
         // Khôi phục Nguồn/Sắp xếp/Kiểu xem TRƯỚC khi nạp playlistCache — phải biết `activeMediaSource` trước.
+        window.__appBootStage = 'boot-playlist-config';
         await workflowPlaylist.loadPersistedPlaylistConfigOnBoot(); // event/workflow/playlist.js
         // Khôi phục `playlistFilterConfig` TRƯỚC khối Scope ngay dưới (applyAllSongsScope()/applyFolderScope() lọc theo nó).
+        window.__appBootStage = 'boot-playlist-filter';
         await workflowPlaylist.loadPersistedFilterConfigOnBoot();
 
         // Khôi phục Shuffle/Repeat (Bottom Player) + Stats panel — độc lập với dòng trên.
+        window.__appBootStage = 'boot-player-controls';
         await workflowPlayerControls.loadPersistedPlayerConfigOnBoot(); // event/workflow/player-controls.js
 
         // Nạp/seed meta.eqPresets — await để appState.eqPresets sẵn sàng trước khi người dùng kịp bấm phát (audio graph
         // chỉ dựng ở lần phát đầu tiên).
+        window.__appBootStage = 'boot-eq-presets';
         await workflowEqPresets.loadPresetsOnBoot(); // event/workflow/eq-presets.js
 
         // Khai báo Audio Session 'playback' TRƯỚC lần phát đầu tiên (iOS chọn loại session lúc bắt đầu phát).
@@ -75,15 +90,19 @@ const workflowAppBoot = {
         // Nạp playlistCache theo Nguồn + Scope vừa khôi phục (event/workflow/playlist-scope.js tự lo phạm vi + Filter + render +
         // badge cho cả 3 Nguồn; không có Scope vẫn chạy để lọc Exclude đúng ngay từ boot).
         const activeMediaSource = appState.get('activeMediaSource');
+        window.__appBootStage = 'boot-clear-recovery';
         await this._resumeInterruptedClearAll(activeMediaSource);
+        window.__appBootStage = 'boot-playlist-scope';
         await this._loadBootPlaylist(activeMediaSource);
         // Cuộn tới bài vừa sửa phụ đề (quay lại từ subtitle-editor.html) — sau khi đã nạp cache.
+        window.__appBootStage = 'boot-playlist-finalize';
         workflowPlaylistRender.scrollToSongIfPending(); // event/workflow/playlist-render.js
 
         // Chốt ẩn lớp loading Playlist — no-op nếu chưa từng hiện (Nguồn không phải Song) hoặc đã ẩn.
         workflowPlaylistRender.hidePlaylistLoading(); // event/workflow/playlist-render.js
 
         // Ẩn preloader full-screen khi Playlist đã thật sự dựng xong — sau mọi bước Scope/Filter/render.
+        window.__appBootStage = 'boot-complete';
         hideAppPreloader(document.documentElement); // core/loading-shield-util.js
     },
 
