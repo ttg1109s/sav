@@ -20,6 +20,7 @@ const workflowFileManagerCleanup = {
      * (gọi bên trong thì shield z-[200] che mất nút OK, kẹt "Scanning..."). */
     async run() {
         const total = await withLoadingShield(t('fileManager.cleanup.running'), () => this._runAllSteps()); // core/loading-shield-util.js
+        if (total === LOADING_SHIELD_BUSY) return; // không chạy thì không báo kết quả dọn dẹp giả
         await alertModal(total > 0 // core/modal-choice-ui.js
             ? tFormat('fileManager.cleanup.resultFound', { count: total })
             : t('fileManager.cleanup.resultClean'));
