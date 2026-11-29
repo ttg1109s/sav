@@ -1333,56 +1333,91 @@ const workflowPlaylist = {
 
     // ===================== Google Drive integration scaffold =====================
 
-    /** Provider selection is UI-only until source-aware Playlist loading is implemented. */
+    /** Source selector is UI scaffolding only; Playlist source routing remains a later phase. */
     changeSourceProvider(provider) {
         const normalized = provider === 'drive' ? 'drive' : 'local';
         const panelEl = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-panel');
         if (panelEl) panelEl.classList.toggle('hidden', normalized !== 'drive');
-        workflowPlaylist._setDriveUiStatus({
-            status: normalized === 'drive' ? 'oauth_not_configured' : 'local_selected',
-            provider: normalized,
-            message: normalized === 'drive' ? 'Google Drive OAuth is not configured yet.' : 'Local media source selected.',
+        const status = typeof googleDriveService !== 'undefined' ? googleDriveService.getStatus() : { status: 'service_unavailable' };
+        workflowPlaylist._setDriveUiStatus(normalized === 'drive' ? status : {
+            status: 'local_selected', provider: 'local', message: 'Local media source selected.',
         });
         return { status: 'provider_selected', provider: normalized };
     },
 
-    /** Placeholder connection check. This deliberately does not fake OAuth success. */
-    driveConnectStatus() {
-        const result = {
-            status: 'oauth_not_configured',
-            provider: 'google_drive',
-            connected: false,
-            message: 'OAuth client configuration is not available in this build.',
-        };
-        workflowPlaylist._setDriveUiStatus(result);
-        console.info('[playlist.drive.connect]', JSON.stringify(result));
-        return result;
+    /** OAuth popup connection and metadata-read scope verification. */
+    async driveConnectStatus(clientId) {
+        try {
+            const result = await googleDriveService.connect(clientId);
+            const scanBtn = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-scan');
+            if (scanBtn) {
+                scanBtn.disabled = !result.authorized;
+                scanBtn.classList.toggle('opacity-50', !result.authorized);
+            }
+            workflowPlaylist._setDriveUiStatus({
+                ...result,
+                message: 'Connected. Drive metadata permission is granted; Scan is now enabled.',
+            });
+            return result;
+        } catch (error) {
+            const result = {
+                status: 'connection_failed',
+                provider: 'google_drive',
+                connected: false,
+                authorized: false,
+                message: error && error.message ? error.message : String(error),
+            };
+            workflowPlaylist._setDriveUiStatus(result);
+            return result;
+        }
     },
 
-    /** Placeholder scan status JSON; no Drive API request is performed yet. */
-    driveScanStatus() {
-        const result = {
-            status: 'not_connected',
-            provider: 'google_drive',
-            scanned: 0,
-            added: 0,
-            updated: 0,
-            skipped: 0,
-            ignored: 0,
-            message: 'Connect Google Drive before scanning. OAuth/Drive API integration is not configured yet.',
-        };
-        workflowPlaylist._setDriveUiStatus(result);
-        console.info('[playlist.drive.scan]', JSON.stringify(result));
-        return result;
+    /** Manual metadata scan. Results are indexed in IndexedDB; no media content is downloaded. */
+    async driveScanStatus() {
+        const scanBtn = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-scan');
+        if (scanBtn) {
+            scanBtn.disabled = true;
+            scanBtn.classList.add('opacity-50');
+        }
+        workflowPlaylist._setDriveUiStatus({ status: 'scanning', provider: 'google_drive', message: 'Scanning Drive metadata…' });
+        try {
+            const result = await googleDriveService.scan();
+            workflowPlaylist._setDriveUiStatus(result);
+            return result;
+        } catch (error) {
+            const result = {
+                status: 'scan_failed',
+                provider: 'google_drive',
+                scanned: 0,
+                added: 0,
+                updated: 0,
+                skipped: 0,
+                ignored: 0,
+                message: error && error.message ? error.message : String(error),
+            };
+            workflowPlaylist._setDriveUiStatus(result);
+            return result;
+        } finally {
+            const status = googleDriveService.getStatus();
+            if (scanBtn) {
+                scanBtn.disabled = !status.authorized;
+                scanBtn.classList.toggle('opacity-50', !status.authorized);
+            }
+        }
     },
 
-    /** UI feedback for the scaffold; JSON status is also logged for development. */
+    /** Render Drive status/result and keep action availability aligned with authorization. */
     _setDriveUiStatus(result) {
         const statusEl = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-status');
         const resultEl = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-result');
+        const scanBtn = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-scan');
         if (statusEl) {
             statusEl.textContent = result.status || 'unknown';
             statusEl.removeAttribute('data-i18n');
+        }
+        if (scanBtn && result.authorized !== undefined && result.status !== 'scanning') {
+            scanBtn.disabled = !result.authorized;
+            scanBtn.classList.toggle('opacity-50', !result.authorized);
         }
         if (resultEl) {
             resultEl.textContent = JSON.stringify(result, null, 2);
