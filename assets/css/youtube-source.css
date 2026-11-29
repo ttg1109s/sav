@@ -1,0 +1,5 @@
+/* YouTube Source panel */
+#yt-source-overlay input { color: #fff; }
+#yt-source-overlay input::placeholder { color: rgba(255,255,255,.5); }
+#yt-source-overlay button { touch-action: manipulation; }
+#btn-youtube-source { display:inline-flex; align-items:center; justify-content:center; }
