@@ -451,7 +451,7 @@
             const deletedKeys = [];
             for (const { key } of scanResults) {
                 if (key === skipKey) continue;
-                await deleteMediaRecord(type, key); // service/db.js
+                await deleteMediaWithFolderMembership(type, key); // service/db.js — atomic media + folder map deletion
                 appState.mutate('confirmedBrokenKeys', s => s.delete(key));
                 console.log(`writer: "deleteCorruptedMediaRecords", page: "confirmedBrokenKeys", content: "-${key}"`);
                 deletedKeys.push(key);
