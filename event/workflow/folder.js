@@ -73,9 +73,14 @@ const workflowFolder = {
      * @param {string} name @param {'song'|'video'|'photo'} type
      * @returns {Promise<{status: 'duplicateName'|'ok', folderId?: string}>} */
     async create(name, type) {
-        const [folderIds, deletedIds] = await Promise.all([getAllFolderKeys(), getMeta('deletedFolderIds')]); // service/db.js
-        const folderId = computeUniqueFolderId(name, type, folderIds, deletedIds); // core/file-manager/folder.js
-        return createFolder(folderId, name, type); // core/file-manager/folder.js — DB transaction validates duplicate name/id and writes all stores atomically
+        // Atomic transaction handles duplicate name. Retry only ID collisions caused by concurrent create.
+        for (let attempt = 0; attempt < 4; attempt++) {
+            const [folderIds, deletedIds] = await Promise.all([getAllFolderKeys(), getMeta('deletedFolderIds')]); // service/db.js
+            const folderId = computeUniqueFolderId(name, type, folderIds, deletedIds); // core/file-manager/folder.js
+            const result = await createFolder(folderId, name, type); // core/file-manager/folder.js — atomic DB transaction
+            if (result.status !== 'duplicateId') return result;
+        }
+        return { status: 'idConflict' };
     },
 
     /** Đổi tên. Trùng tên với folder KHÁC cùng type -> 'duplicateName'. Đổi được thì badge "đang xem folder" trong ô tìm
