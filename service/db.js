@@ -311,14 +311,27 @@
                 const existing = folders.get(folderId);
                 const indexReq = meta.get('folderIndex');
                 let ready = 0;
+                let duplicateName = false;
                 const finish = () => {
                     if (++ready !== 2) return;
                     if (existing.result) { result.status = 'duplicateId'; return; }
                     const index = { song: [], video: [], photo: [], ...(indexReq.result || {}) };
-                    index[type] = [...(index[type] || []), folderId];
-                    folders.put(record, folderId);
-                    maps.put(folderMap, folderId);
-                    meta.put(index, 'folderIndex');
+                    const cursorReq = folders.openCursor();
+                    cursorReq.onerror = () => tx.abort();
+                    cursorReq.onsuccess = () => {
+                        const cursor = cursorReq.result;
+                        if (cursor) {
+                            const current = cursor.value;
+                            if (current.type === type && current.name === record.name) duplicateName = true;
+                            cursor.continue();
+                            return;
+                        }
+                        if (duplicateName) { result.status = 'duplicateName'; return; }
+                        index[type] = [...(index[type] || []), folderId];
+                        folders.put(record, folderId);
+                        maps.put(folderMap, folderId);
+                        meta.put(index, 'folderIndex');
+                    };
                 };
                 existing.onsuccess = finish;
                 indexReq.onsuccess = finish;
