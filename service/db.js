@@ -766,7 +766,7 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
             const names = MEDIA_STORES_BY_TYPE[type];
             return _mediaTxByType[type]('readonly', (tx) => {
                 const txComplete = _awaitTx(tx, undefined);
-                return new Promise((resolve, reject) => {
+                const readPromise = new Promise((resolve, reject) => {
                 const metaStoreObj = tx.objectStore(names.meta);
                 const blobStoreObj = tx.objectStore(names.blob);
                 const thumbStoreObj = tx.objectStore(names.thumb);
@@ -792,7 +792,8 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                     readInto(blobStoreObj, 'blob');
                     readInto(thumbStoreObj, 'thumbs');
                 });
-            })).then(async (records) => { await txComplete; return records; });
+            }));
+                return Promise.all([readPromise, txComplete]).then(([records]) => records);
             });
         }
 
@@ -803,7 +804,7 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
             const names = MEDIA_STORES_BY_TYPE[type];
             return _mediaTxByType[type]('readonly', (tx) => {
                 const txComplete = _awaitTx(tx, undefined);
-                return new Promise((resolve, reject) => {
+                const readPromise = new Promise((resolve, reject) => {
                 const metaStoreObj = tx.objectStore(names.meta);
                 const blobStoreObj = tx.objectStore(names.blob);
                 const thumbStoreObj = tx.objectStore(names.thumb);
@@ -843,7 +844,8 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                         cursor.continue();
                     };
                 };
-            })).then(async (records) => { await txComplete; return records; });
+            }));
+                return Promise.all([readPromise, txComplete]).then(([records]) => records);
             });
         }
 
@@ -1081,13 +1083,8 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                 let indexLoaded = false;
                 const cleanupOrphanMaps = () => {
                     if (!cursorDone || !indexLoaded) return;
-                    const index = indexReq.result || {};
-                    (index[type] || []).forEach((folderId) => {
-                        if (!seenFolderIds.has(folderId)) {
-                            maps.delete(folderId);
-                            result.removedOrphanMapCount++;
-                        }
-                    });
+                    cursorDone = true;
+                    cleanupOrphanMaps();
                 };
                 const folderReq = folders.openCursor();
                 indexReq.onerror = () => tx.abort();
