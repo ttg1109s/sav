@@ -18,7 +18,7 @@ const routerAppBoot = (() => {
     function handle(msg) {
         switch (msg.type) {
             case 'app.boot':
-                workflowAppBoot.boot();
+                return workflowAppBoot.boot();
                 break;
             default:
                 console.warn(`[routerAppBoot] Không nhận diện được msg.type "${msg.type}" — bỏ qua.`, msg);
