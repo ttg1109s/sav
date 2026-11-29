@@ -328,10 +328,11 @@ const workflowFileManagerStorage = {
     async zipAndDownloadOrFallback(mediaType, keys, zipFileName) {
         let zipParts;
         try {
-            await withLoadingShield(t('common.storage.zippingStart'), async () => {
+            const shieldResult = await withLoadingShield(t('common.storage.zippingStart'), async () => {
                 const entries = await workflowZipDownload.collectEntries(mediaType, keys); // event/workflow/zip-download.js
                 zipParts = await workflowZipDownload.compressInParts(entries, zipFileName);
             });
+            if (shieldResult === LOADING_SHIELD_BUSY) return { status: 'busy' };
         } catch (err) {
             console.error('[file-manager-storage] Lỗi đóng gói zip:', err);
             return { status: 'zipError', message: describeZipError(err) }; // core/storage-manager.js
