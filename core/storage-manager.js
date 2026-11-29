@@ -443,7 +443,7 @@
         }
 
         /**
-         * Xoá các media lỗi (3 store/transaction mỗi key), bỏ qua `skipKey` (media đang phát — Photo truyền null).
+         * Xoá các media lỗi + tombstone folder memberships (media stores + folder_song trong cùng transaction), bỏ qua `skipKey`.
          * @param {'song'|'video'|'photo'} type
          * @param {Array<{key:string}>} scanResults
          * @param {string|null} skipKey
