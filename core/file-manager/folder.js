@@ -1,7 +1,7 @@
 /**
  * core/file-manager/folder.js — nghiệp vụ Folder (Song/Video/Photo).
  *
- * Core chỉ GHI (service/db.js: setFolderRecord/setFolderSongMap/setMeta/updateMediaMetaBatch...) hoặc TÍNH THUẦN trên dữ
+ * Core chỉ gọi DB mutation API (atomic folder/media APIs, migration writes) hoặc TÍNH THUẦN trên dữ
  * liệu nhận qua tham số. Mọi việc ĐỌC DB (folder record, folder_song, meta, meta media) do Workflow
  * `workflowFolder` (event/workflow/folder.js) làm rồi truyền vào (Rule 3b).
  *
@@ -41,11 +41,6 @@ function resolveFolderIndexIds(folderIndex, type) {
 /** Pure — bỏ record null (folder vừa bị xoá giữa lúc đọc). */
 function pickExistingFolderRecords(records) {
     return records.filter(Boolean);
-}
-
-/** Pure — trùng tên (case-sensitive) với 1 folder khác `exceptFolderId` trong danh sách cùng type. */
-function isFolderNameTaken(sameTypeFolders, name, exceptFolderId) {
-    return sameTypeFolders.some((f) => f.id !== exceptFolderId && f.name === name);
 }
 
 /**
