@@ -133,8 +133,7 @@ trước. Cần thêm sự kiện/phần tử = thêm vào `MEDIA_WAIT_LISTEN_TA
 `MEDIA_WAIT_TARGET_BY_ELEMENT` (workflow).
 
 `app.boot` đi qua `eventBus` như mọi cụm (`event/listener/app-boot.js` nghe `DOMContentLoaded`). Message
-`app.fatalError` đã bỏ. Handler `error`/`unhandledrejection` toàn cục hiện **không có** trong `index.html`
-(`core/fatal-error.js` chỉ còn comment) — ghi ở [changelog/v13.md](./changelog/v13.md) mục 7, chưa sửa.
+`app.fatalError` đã bỏ. Handler `error`/`unhandledrejection` không đi qua EventBus: `service/boot-preloader.js` bắt lỗi từ rất sớm, buffer nếu Debug Console chưa nạp, rồi `core/debug-console.js` chuyển lỗi vào Debug Console của app. `event/workflow/app-boot.js` log thêm stage boot khi chuỗi boot thất bại.
 
 **Vì sao `modalChoice()` được miễn — PHẢI ĐỦ CẢ 3 điều kiện, không phải "là UI nên miễn"**
 (xem thêm [core-function-conventions.md Rule 5](./core-function-conventions.md)):
