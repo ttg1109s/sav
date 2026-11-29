@@ -669,9 +669,7 @@ const workflowPlaylist = {
      * @returns {Promise<{status: 'notFound'|'ok', addedCount: number}>}
      */
     async addMediaToFolder(keys, folderId, mediaType) {
-        const folderMap = await getFolderSongMap(folderId); // service/db.js
-        if (!folderMap) return { status: 'notFound', addedCount: 0 };
-        return addSongsToFolder(keys, folderId, mediaType, folderMap); // core/file-manager/folder.js
+        return addSongsToFolder(keys, folderId, mediaType); // core/file-manager/folder.js — atomic read/write
     },
 
     /** Đang Scope 1 folder của `mediaType` thì gắn mọi key vừa nạp (mới hoặc ghi đè) vào folder đó — 1 lượt. Đọc theo
