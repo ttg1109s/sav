@@ -205,13 +205,8 @@ function pickFoldersForAddPicker(folders, activeFolderId) {
  * @param {{song: string[], video: string[], photo: string[]}|undefined} folderIndex - meta.folderIndex hiện tại
  * @returns {Promise<{status: 'ok', folderId: string}>}
  */
-async function createFolder(folderId, name, type, folderIndex) {
-    await setFolderRecord(folderId, { id: folderId, name, type, isReadOnly: false, applyFilter: true, filterConfig: null }); // service/db.js
-    await setFolderSongMap(folderId, { list: [], empty: 0 }); // service/db.js
-    const nextIndex = { ...FOLDER_INDEX_EMPTY, ...(folderIndex || {}) };
-    nextIndex[type] = [...(nextIndex[type] || []), folderId];
-    await setMeta('folderIndex', nextIndex); // service/db.js
-    return { status: 'ok', folderId };
+async function createFolder(folderId, name, type) {
+    return createFolderAtomic(folderId, { id: folderId, name, type, isReadOnly: false, applyFilter: true, filterConfig: null }, { list: [], empty: 0 }, type); // service/db.js — atomic 3-store mutation
 }
 
 /** Ghi tên mới cho record đã đọc sẵn (Workflow đã kiểm tên trùng). @param {object} record @param {string} newName */
@@ -230,29 +225,8 @@ async function renameFolder(record, newName) {
  * @param {string[]|undefined} deletedIds - meta.deletedFolderIds hiện tại
  * @returns {Promise<{status: 'ok'}>}
  */
-async function deleteFolder(folderId, mediaType, folderMap, folderIndex, deletedIds) {
-    const itemKeys = folderMap.list.filter((k) => k != null);
-    await updateMediaMetaBatch(itemKeys.map((key) => ({ // service/db.js
-        type: mediaType,
-        key,
-        mutate: (meta) => {
-            if (!meta.folder) return meta; // item không còn field folder — giữ nguyên
-            const folder = { ...meta.folder };
-            delete folder[folderId];
-            return { ...meta, folder };
-        },
-    })));
-
-    await deleteFolderSongMap(folderId);
-    await deleteFolderRecord(folderId);
-
-    const nextIndex = { ...FOLDER_INDEX_EMPTY, ...(folderIndex || {}) };
-    ['song', 'video', 'photo'].forEach((type) => { nextIndex[type] = (nextIndex[type] || []).filter((id) => id !== folderId); });
-    await setMeta('folderIndex', nextIndex); // service/db.js
-    const prevDeletedIds = deletedIds || [];
-    if (!prevDeletedIds.includes(folderId)) await setMeta('deletedFolderIds', [...prevDeletedIds, folderId]);
-    console.log(`[deleteFolder] xoá folder "${folderId}" (${mediaType}), dọn field folder trên ${itemKeys.length} item`);
-    return { status: 'ok' };
+async function deleteFolder(folderId, mediaType) {
+    return deleteFolderAtomic(folderId, mediaType); // service/db.js — dọn metadata/map/record/index/tombstone trong 1 transaction
 }
 
 /** Đặt mọi folder về rỗng (giữ record `folders`) — dùng khi xoá sạch thư viện. @param {string[]} folderIds */
@@ -273,26 +247,10 @@ async function clearAllFolderSongData(folderIds) {
  * @param {{list: Array<string|null>, empty: number}} folderMap - Workflow đã đọc; hàm này SỬA tại chỗ rồi ghi lại
  * @returns {Promise<{status: 'ok', addedCount: number}>}
  */
-async function addSongsToFolder(itemKeys, folderId, mediaType, folderMap) {
-    let addedCount = 0;
-    await updateMediaMetaBatch(itemKeys.map((itemKey) => ({ // service/db.js
-        type: mediaType,
-        key: itemKey,
-        mutate: (meta) => {
-            const folder = { ...(meta.folder || {}) };
-            const hasPosition = folderId in folder;
-            if (hasPosition && folderMap.list[folder[folderId]] !== null) return meta; // guard: đã ở trong folder
-            const position = hasPosition ? folder[folderId] : folderMap.list.length;
-            folder[folderId] = position;
-            folderMap.list[position] = itemKey;
-            folderMap.empty -= hasPosition ? 1 : 0;
-            addedCount++;
-            return { ...meta, folder };
-        },
-    })));
-    await setFolderSongMap(folderId, folderMap); // service/db.js
-    console.log(`[addSongsToFolder] thêm ${addedCount}/${itemKeys.length} ${mediaType} vào folder "${folderId}"`);
-    return { status: 'ok', addedCount };
+async function addSongsToFolder(itemKeys, folderId, mediaType) {
+    const result = await addMediaToFolderAtomic(mediaType, itemKeys, folderId); // service/db.js — metadata + map atomic
+    console.log(`[addSongsToFolder] thêm ${result.addedCount || 0}/${itemKeys.length} ${mediaType} vào folder "${folderId}"`);
+    return result;
 }
 
 /**
@@ -318,18 +276,8 @@ async function removeItemFromFolders(itemFolder, folderIds, folderMaps) {
  * @param {{list: Array<string|null>, empty: number}} folderMap - Workflow đã đọc; SỬA tại chỗ rồi ghi lại
  * @returns {Promise<{status: 'ok', removedCount: number}>}
  */
-async function removeSongsFromFolder(itemMetas, folderId, folderMap) {
-    let removedCount = 0;
-    for (const meta of itemMetas) {
-        if (!meta || !meta.folder || !(folderId in meta.folder)) continue; // guard: không thuộc folder này
-        const position = meta.folder[folderId];
-        if (folderMap.list[position] === null) continue; // guard: đã gỡ từ trước
-        folderMap.list[position] = null;
-        folderMap.empty++;
-        removedCount++;
-    }
-    await setFolderSongMap(folderId, folderMap); // service/db.js
-    return { status: 'ok', removedCount };
+async function removeSongsFromFolder(itemKeys, folderId, mediaType) {
+    return removeMediaFromFolderAtomic(mediaType, itemKeys, folderId); // service/db.js — tombstone map atomic với đọc metadata
 }
 
 /** Ghi cờ Hidden (`excludeFromMainPlaylist`) lên record đã đọc sẵn. */
