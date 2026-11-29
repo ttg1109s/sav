@@ -373,7 +373,6 @@
                         result.addedCount++;
                     }
                     map.empty = map.list.filter((entry) => entry == null).length;
-                    map.empty = map.list.filter((entry) => entry == null).length;
                     mapStore.put(map, folderId);
                     result.map = map;
                 };
@@ -412,11 +411,9 @@
                         const pos = meta.folder[folderId];
                         if (map.list[pos] == null) continue;
                         map.list[pos] = null;
-                        map.empty = Number.isInteger(map.empty)
-                            ? map.empty + 1
-                            : map.list.filter((entry) => entry == null).length;
                         result.removedCount++;
                     }
+                    map.empty = map.list.filter((entry) => entry == null).length;
                     mapStore.put(map, folderId);
                     result.map = map;
                 };
