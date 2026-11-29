@@ -1336,6 +1336,8 @@ const workflowPlaylist = {
     /** Provider selection is UI-only until source-aware Playlist loading is implemented. */
     changeSourceProvider(provider) {
         const normalized = provider === 'drive' ? 'drive' : 'local';
+        const panelEl = genericDrawerBody && genericDrawerBody.querySelector('#setting-playlist-drive-panel');
+        if (panelEl) panelEl.classList.toggle('hidden', normalized !== 'drive');
         workflowPlaylist._setDriveUiStatus({
             status: normalized === 'drive' ? 'oauth_not_configured' : 'local_selected',
             provider: normalized,
