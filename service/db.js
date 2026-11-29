@@ -437,14 +437,17 @@
                 const meta = tx.objectStore('meta');
                 const media = tx.objectStore(MEDIA_STORES_BY_TYPE[type].meta);
                 const result = { status: 'ok', deletedCount: 0 };
+                const folderReq = folders.get(folderId);
                 const mapReq = maps.get(folderId);
                 const indexReq = meta.get('folderIndex');
                 const deletedReq = meta.get('deletedFolderIds');
-                let pending = 3;
+                let pending = 4;
                 const finishReads = () => {
                     if (--pending !== 0) return;
+                    if (!folderReq.result) { result.status = 'notFound'; return; }
+                    if ((folderReq.result.type || 'song') !== type) { result.status = 'typeMismatch'; return; }
                     const map = mapReq.result;
-                    const keys = map ? map.list.filter((key) => key != null) : [];
+                    const keys = map && Array.isArray(map.list) ? map.list.filter((key) => key != null) : [];
                     const metas = new Array(keys.length);
                     if (!keys.length) { commitDelete([], []); return; }
                     let mediaPending = keys.length;
@@ -474,9 +477,11 @@
                     if (!deletedIds.includes(folderId)) meta.put([...deletedIds, folderId], 'deletedFolderIds');
                     result.deletedCount = keys.length;
                 };
+                folderReq.onerror = () => tx.abort();
                 mapReq.onerror = () => tx.abort();
                 indexReq.onerror = () => tx.abort();
                 deletedReq.onerror = () => tx.abort();
+                folderReq.onsuccess = finishReads;
                 mapReq.onsuccess = finishReads;
                 indexReq.onsuccess = finishReads;
                 deletedReq.onsuccess = finishReads;
