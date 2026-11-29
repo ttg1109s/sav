@@ -1078,20 +1078,30 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                 const maps = tx.objectStore('folder_song');
                 const meta = tx.objectStore('meta');
                 Object.values(names).forEach((storeName) => tx.objectStore(storeName).clear());
-                const result = { status: 'ok', type, resetFolderCount: 0, removedOrphanMapCount: 0 };
+                const result = { status: 'ok', type, resetFolderCount: 0, removedOrphanMapCount: 0, repairedFolderIndex: false };
                 const indexReq = meta.get('folderIndex');
                 const seenFolderIds = new Set();
                 let cursorDone = false;
                 let indexLoaded = false;
                 const cleanupOrphanMaps = () => {
                     if (!cursorDone || !indexLoaded) return;
-                    const index = indexReq.result || {};
-                    (index[type] || []).forEach((folderId) => {
+                    const index = { song: [], video: [], photo: [], ...(indexReq.result || {}) };
+                    const indexedIds = Array.isArray(index[type]) ? index[type] : [];
+                    indexedIds.forEach((folderId) => {
                         if (!seenFolderIds.has(folderId)) {
                             maps.delete(folderId);
                             result.removedOrphanMapCount++;
                         }
                     });
+                    const reconciled = indexedIds.filter((folderId) => seenFolderIds.has(folderId));
+                    seenFolderIds.forEach((folderId) => {
+                        if (!reconciled.includes(folderId)) reconciled.push(folderId);
+                    });
+                    if (reconciled.length !== indexedIds.length || reconciled.some((folderId, i) => folderId !== indexedIds[i])) {
+                        index[type] = reconciled;
+                        meta.put(index, 'folderIndex');
+                        result.repairedFolderIndex = true;
+                    }
                 };
                 const folderReq = folders.openCursor();
                 indexReq.onerror = () => tx.abort();
