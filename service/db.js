@@ -368,6 +368,7 @@
                     if (++ready !== 3) return;
                     if (existing.result || (deletedReq.result || []).includes(folderId)) { result.status = 'duplicateId'; return; }
                     const index = { song: [], video: [], photo: [], ...(indexReq.result || {}) };
+                    if ((index[type] || []).includes(folderId)) { result.status = 'duplicateId'; return; }
                     const cursorReq = folders.openCursor();
                     cursorReq.onerror = () => tx.abort();
                     cursorReq.onsuccess = () => {
