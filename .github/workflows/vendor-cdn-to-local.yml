@@ -1,0 +1,127 @@
+name: Vendor CDN Libraries
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to update
+        required: true
+        default: v14
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Download CDN libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/vendor/{jsmediatags,nosleep,three-r128,gsap,idb-keyval,browser-id3-writer,zip.js,fj-gallery,panzoom,ua-parser-js}
+
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js -o assets/vendor/jsmediatags/jsmediatags.min.js
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/nosleep/0.12.0/NoSleep.min.js -o assets/vendor/nosleep/NoSleep.min.js
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o assets/vendor/three-r128/three.min.js
+
+          # Three.js r128 examples: keep exact version; minify locally with Terser.
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js -o /tmp/OrbitControls.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js -o /tmp/EffectComposer.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js -o /tmp/RenderPass.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js -o /tmp/ShaderPass.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js -o /tmp/CopyShader.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js -o /tmp/LuminosityHighPassShader.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js -o /tmp/UnrealBloomPass.js
+
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js -o assets/vendor/gsap/gsap.min.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/idb-keyval@6/dist/umd.js -o assets/vendor/idb-keyval/idb-keyval.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/browser-id3-writer@4/dist/browser-id3-writer.js -o /tmp/browser-id3-writer.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.62/dist/zip-no-worker.min.js -o assets/vendor/zip.js/zip-no-worker.min.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/flickr-justified-gallery@2.1/dist/fjGallery.min.js -o assets/vendor/fj-gallery/fjGallery.min.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/flickr-justified-gallery@2.1/dist/fjGallery.css -o assets/vendor/fj-gallery/fjGallery.css
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js -o assets/vendor/panzoom/panzoom.min.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/ua-parser-js@2.0.10/dist/ua-parser.min.js -o assets/vendor/ua-parser-js/ua-parser.min.js
+
+      - name: Minify Three extras and ID3 writer
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global terser
+          terser /tmp/OrbitControls.js -c -m -o assets/vendor/three-r128/OrbitControls.min.js
+          terser /tmp/EffectComposer.js -c -m -o assets/vendor/three-r128/EffectComposer.min.js
+          terser /tmp/RenderPass.js -c -m -o assets/vendor/three-r128/RenderPass.min.js
+          terser /tmp/ShaderPass.js -c -m -o assets/vendor/three-r128/ShaderPass.min.js
+          terser /tmp/CopyShader.js -c -m -o assets/vendor/three-r128/CopyShader.min.js
+          terser /tmp/LuminosityHighPassShader.js -c -m -o assets/vendor/three-r128/LuminosityHighPassShader.min.js
+          terser /tmp/UnrealBloomPass.js -c -m -o assets/vendor/three-r128/UnrealBloomPass.min.js
+          terser /tmp/browser-id3-writer.js -c -m -o assets/vendor/browser-id3-writer/browser-id3-writer.min.js
+
+      - name: Rewrite CDN references to local files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("index.html")
+          html = p.read_text(encoding="utf-8")
+          replacements = {
+            "https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js": "assets/vendor/jsmediatags/jsmediatags.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/nosleep/0.12.0/NoSleep.min.js": "assets/vendor/nosleep/NoSleep.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js": "assets/vendor/three-r128/three.min.js",
+            "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js": "assets/vendor/three-r128/OrbitControls.min.js",
+            "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js": "assets/vendor/three-r128/EffectComposer.min.js",
+            "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js": "assets/vendor/three-r128/RenderPass.min.js",
+            "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js": "assets/vendor/three-r128/ShaderPass.min.js",
+            "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js": "assets/vendor/three-r128/CopyShader.min.js",
+            "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js": "assets/vendor/three-r128/LuminosityHighPassShader.min.js",
+            "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js": "assets/vendor/three-r128/UnrealBloomPass.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js": "assets/vendor/gsap/gsap.min.js",
+            "https://cdn.jsdelivr.net/npm/idb-keyval@6/dist/umd.js": "assets/vendor/idb-keyval/idb-keyval.js",
+            "https://cdn.jsdelivr.net/npm/browser-id3-writer@4/dist/browser-id3-writer.js": "assets/vendor/browser-id3-writer/browser-id3-writer.min.js",
+            "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.62/dist/zip-no-worker.min.js": "assets/vendor/zip.js/zip-no-worker.min.js",
+            "https://cdn.jsdelivr.net/npm/flickr-justified-gallery@2.1/dist/fjGallery.min.js": "assets/vendor/fj-gallery/fjGallery.min.js",
+            "https://cdn.jsdelivr.net/npm/flickr-justified-gallery@2.1/dist/fjGallery.css": "assets/vendor/fj-gallery/fjGallery.css",
+            "https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js": "assets/vendor/panzoom/panzoom.min.js",
+            "https://cdn.jsdelivr.net/npm/ua-parser-js@2.0.10/dist/ua-parser.min.js": "assets/vendor/ua-parser-js/ua-parser.min.js",
+          }
+          missing = [url for url in replacements if url not in html]
+          if missing:
+              raise SystemExit("Expected CDN references not found in index.html: " + "\\n".join(missing))
+          for old, new in replacements.items():
+              html = html.replace(old, new)
+          p.write_text(html, encoding="utf-8")
+          PY
+
+      - name: Verify local files and no target CDN URLs remain
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s assets/vendor/jsmediatags/jsmediatags.min.js
+          test -s assets/vendor/three-r128/three.min.js
+          test -s assets/vendor/three-r128/UnrealBloomPass.min.js
+          test -s assets/vendor/browser-id3-writer/browser-id3-writer.min.js
+          if grep -E 'cdnjs.cloudflare.com|cdn.jsdelivr.net/npm/(three|idb-keyval|browser-id3-writer|@zip.js|flickr-justified-gallery|@panzoom|ua-parser-js)' index.html; then
+            echo "CDN references remain in index.html"
+            exit 1
+          fi
+
+      - name: Commit and push vendor files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/vendor index.html
+          if git diff --cached --quiet; then
+            echo "No vendor changes to commit."
+            exit 0
+          fi
+          git commit -m "Self-host CDN libraries in assets/vendor"
+          git push origin HEAD:${{ inputs.branch }}
