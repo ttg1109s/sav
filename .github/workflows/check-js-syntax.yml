@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Parse index.html and check scripts in load order
+      - name: Parse index.html and check scripts in exact order
         shell: bash
         run: |
           set -euo pipefail
@@ -34,105 +34,125 @@ jobs:
           from pathlib import Path
           import sys
 
-          class ScriptParser(HTMLParser):
+          class Parser(HTMLParser):
               def __init__(self):
                   super().__init__()
-                  self.scripts = []
+                  self.ordered = []
                   self.inline = []
                   self.current = None
+
               def handle_starttag(self, tag, attrs):
-                  if tag.lower() == "script":
-                      attrs = dict(attrs)
-                      src = attrs.get("src")
-                      typ = attrs.get("type", "").lower()
-                      self.current = {"src": src, "type": typ, "content": ""}
-                      if src:
-                          self.scripts.append(self.current)
+                  if tag.lower() != "script":
+                      return
+                  attrs = dict(attrs)
+                  self.current = {
+                      "src": attrs.get("src"),
+                      "type": attrs.get("type", "").lower(),
+                      "content": ""
+                  }
+                  if self.current["src"]:
+                      self.ordered.append(self.current)
+
               def handle_data(self, data):
-                  if self.current is not None and not self.current["src"]:
+                  if self.current and not self.current["src"]:
                       self.current["content"] += data
+
               def handle_endtag(self, tag):
-                  if tag.lower() == "script" and self.current is not None:
+                  if tag.lower() == "script" and self.current:
                       if not self.current["src"] and self.current["content"].strip():
                           self.inline.append(self.current)
                       self.current = None
 
-          parser = ScriptParser()
+          parser = Parser()
           parser.feed(Path("index.html").read_text(encoding="utf-8"))
-          ordered = []
+
+          ordered_paths = []
           missing = []
-          for script in parser.scripts:
-              src = script["src"]
+          external = []
+          for item in parser.ordered:
+              src = item["src"]
               if src.startswith(("http://", "https://", "//", "data:")):
-                  print(f"Skipping external script: {src}")
+                  external.append(src)
                   continue
-              path = Path(src.split("?", 1)[0])
-              if not path.exists():
+              path = src.split("?", 1)[0].split("#", 1)[0]
+              if not Path(path).is_file():
                   missing.append(src)
               else:
-                  ordered.append((path, script["type"]))
+                  ordered_paths.append(path)
 
           if missing:
-              print("Missing script files referenced by index.html:")
+              print("ERROR: Missing local scripts referenced in index.html:")
               for src in missing:
-                  print(f"  - {src}")
+                  print(f"  {src}")
               sys.exit(1)
 
-          print(f"Found {len(ordered)} local script tags in index.html.")
-          print("Syntax checking in index.html load order:")
-          for i, (path, typ) in enumerate(ordered, 1):
-              print(f"{i:03d}. {path}")
-
-          # Persist ordered paths for the Node syntax-check step.
           Path(".index-script-order.txt").write_text(
-              "\n".join(str(path) for path, _ in ordered) + "\n",
-              encoding="utf-8"
+              "\n".join(ordered_paths) + "\n", encoding="utf-8"
           )
-          # Inline scripts are also syntax-checked.
-          for i, script in enumerate(parser.inline, 1):
-              ext = ".mjs" if script["type"] == "module" else ".js"
-              Path(f".inline-index-script-{i}{ext}").write_text(
-                  script["content"], encoding="utf-8"
-              )
+          Path(".index-script-set.txt").write_text(
+              "\n".join(sorted(set(ordered_paths))) + "\n", encoding="utf-8"
+          )
+
+          print(f"INDEX ORDER: {len(ordered_paths)} local script files")
+          for i, path in enumerate(ordered_paths, 1):
+              print(f"{i:03d} | {path}")
+          for src in external:
+              print(f"EXTERNAL (not syntax-checked locally) | {src}")
+
+          for i, item in enumerate(parser.inline, 1):
+              ext = ".mjs" if item["type"] == "module" else ".js"
+              filename = f".inline-index-script-{i}{ext}"
+              Path(filename).write_text(item["content"], encoding="utf-8")
+              print(f"INLINE SCRIPT {i} | {filename}")
           PY
 
           failures=0
           checked=0
+          echo "::group::1. Syntax check in index.html order"
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             checked=$((checked + 1))
-            echo "Checking index order [$checked]: $file"
+            printf '[INDEX %03d/%s] %s\n' "$checked" "$(wc -l < .index-script-order.txt)" "$file"
             if ! node --check "$file"; then
               failures=$((failures + 1))
             fi
           done < .index-script-order.txt
+          echo "::endgroup::"
 
+          echo "::group::2. Inline scripts from index.html"
           for file in .inline-index-script-*; do
             [ -f "$file" ] || continue
-            echo "Checking inline script: $file"
+            echo "[INLINE] $file"
             if ! node --check "$file"; then
               failures=$((failures + 1))
             fi
           done
+          echo "::endgroup::"
 
-          echo "Checking JavaScript files not referenced by index.html..."
-          mapfile -d '' all_js < <(find . -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -not -path './.git/*' -not -path './node_modules/*' -print0)
-          for file in "${all_js[@]}"; do
-            if grep -Fxq "$file" .index-script-order.txt; then
+          echo "::group::3. Remaining JavaScript files (alphabetical, not loaded by index.html)"
+          mapfile -t extras < <(
+            find . -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) \
+              -not -path './.git/*' -not -path './node_modules/*' \
+              -not -name '.inline-index-script-*' \
+              | sed 's#^./##' | sort
+          )
+          extra_count=0
+          for file in "${extras[@]}"; do
+            if grep -Fxq "$file" .index-script-set.txt; then
               continue
             fi
-            case "$file" in
-              ./.inline-index-script-*) continue ;;
-            esac
-            echo "Checking unreferenced: $file"
+            extra_count=$((extra_count + 1))
+            printf '[EXTRA %03d/%s] %s\n' "$extra_count" "${#extras[@]}" "$file"
             if ! node --check "$file"; then
               failures=$((failures + 1))
             fi
           done
+          echo "Unreferenced JS files checked: $extra_count"
+          echo "::endgroup::"
 
-          rm -f .index-script-order.txt .inline-index-script-*
+          rm -f .index-script-order.txt .index-script-set.txt .inline-index-script-*
           if [ "$failures" -gt 0 ]; then
-            echo "::error::Syntax errors found in $failures file(s)."
+            echo "::error::Syntax errors found in $failures check(s)."
             exit 1
           fi
-          echo "All JavaScript files passed syntax check."
+          echo "All JavaScript syntax checks passed."
