@@ -554,6 +554,33 @@
             });
         }
 
+        /**
+         * Clear một media type + reset membership maps của đúng loại folder trong cùng transaction.
+         * Folder records/settings/index vẫn giữ nguyên; folder_song và media meta không bị lệch sau clear.
+         */
+        function clearAllMediaAndFolderMapsAtomic(type) {
+            const names = MEDIA_STORES_BY_TYPE[type];
+            return makeMultiStoreAccessor([...Object.values(names), 'folders', 'folder_song'])('readwrite', (tx) => {
+                const folders = tx.objectStore('folders');
+                const maps = tx.objectStore('folder_song');
+                const result = { status: 'ok', clearedFolderCount: 0 };
+                Object.values(names).forEach((storeName) => tx.objectStore(storeName).clear());
+                const cursorReq = folders.openCursor();
+                cursorReq.onerror = () => tx.abort();
+                cursorReq.onsuccess = () => {
+                    const cursor = cursorReq.result;
+                    if (!cursor) return;
+                    const record = cursor.value;
+                    if ((record.type || 'song') === type) {
+                        maps.put({ list: [], empty: 0 }, cursor.key);
+                        result.clearedFolderCount++;
+                    }
+                    cursor.continue();
+                };
+                return _awaitTx(tx, result);
+            });
+        }
+
         /** Xoá TOÀN BỘ media của 1 loại (cả 3 store) trong 1 transaction. */
         function clearAllMediaOfType(type) {
             const names = MEDIA_STORES_BY_TYPE[type];
