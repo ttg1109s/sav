@@ -114,6 +114,12 @@
         <canvas id="visualizer" class="opacity-0 transition-opacity duration-700"></canvas>
     </div>
     <div id="app-root"></div>
+    <div id="debug-console-shortcut" class="fixed top-3 right-3 z-30">
+        <button id="btn-debug-console-shortcut" type="button" aria-label="Mở Debug Console" title="Debug Console" class="w-11 h-11 rounded-full flex items-center justify-center shadow-lg border backdrop-blur-md opacity-80 hover:opacity-100 active:scale-95 transition" data-uitk="cardBg cardBorder textPrimary">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 8 4 4-4 4"/><path d="M13 16h4"/></svg>
+        </button>
+    </div>
+    
     <audio id="audio-player" style="display: none;" playsinline></audio>
 
     <script src="core/debug-console.js?v=20261014w9"></script>
@@ -224,7 +230,7 @@
     <script src="core/element-style-editor-ui.js?v=20261013w1"></script>
     <script src="core/gesture-settings-ui.js?v=20261013w1"></script>
     <script src="event/store.js?v=20260627v1"></script>
-    <script src="core/dom-refs.js?v=20261114pcinfo4"></script>
+    <script src="core/dom-refs.js?v=20261129debugshortcut1"></script>
     <script src="core/sav-logo.js?v=20261013w1"></script>
     <script src="service/task-manager.js?v=20261014w9"></script>
     <script src="service/db.js?v=20261020w18a"></script>
