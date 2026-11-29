@@ -140,8 +140,12 @@ function wireAppSettingsPlaylist(bodyEl) {
     const mediaTypeSelect = bodyEl.querySelector('#setting-playlist-media-source');
     const providerSelect = bodyEl.querySelector('#setting-playlist-source-provider');
     const viewModeSelect = bodyEl.querySelector('#setting-playlist-view-mode');
+    const driveClientIdInput = bodyEl.querySelector('#setting-playlist-drive-client-id');
     const driveConnectBtn = bodyEl.querySelector('#setting-playlist-drive-connect');
     const driveScanBtn = bodyEl.querySelector('#setting-playlist-drive-scan');
+    if (driveClientIdInput && typeof googleDriveService !== 'undefined') driveClientIdInput.value = googleDriveService.getClientId();
+    if (driveScanBtn && typeof googleDriveService !== 'undefined') driveScanBtn.disabled = !googleDriveService.getStatus().authorized;
+    if (driveScanBtn && driveScanBtn.disabled) driveScanBtn.classList.add('opacity-50');
     const sortBtn = bodyEl.querySelector('#setting-open-playlist-sort');
     const filterBtn = bodyEl.querySelector('#setting-open-playlist-filter');
     const drivePanel = bodyEl.querySelector('#setting-playlist-drive-panel');
@@ -150,7 +154,7 @@ function wireAppSettingsPlaylist(bodyEl) {
     // --- addEventListener: gom cuối hàm (Rule 5a) ---
     if (mediaTypeSelect) mediaTypeSelect.addEventListener('change', (e) => eventBus.send({ router: 'playlist', type: 'playlist.mediaSource.change', payload: { source: e.target.value } }));
     if (providerSelect) providerSelect.addEventListener('change', (e) => eventBus.send({ router: 'playlist', type: 'playlist.sourceProvider.change', payload: { provider: e.target.value } }));
-    if (driveConnectBtn) driveConnectBtn.addEventListener('click', () => eventBus.send({ router: 'playlist', type: 'playlist.drive.connect.click', payload: {} }));
+    if (driveConnectBtn) driveConnectBtn.addEventListener('click', () => eventBus.send({ router: 'playlist', type: 'playlist.drive.connect.click', payload: { clientId: driveClientIdInput ? driveClientIdInput.value.trim() : '' } }));
     if (driveScanBtn) driveScanBtn.addEventListener('click', () => eventBus.send({ router: 'playlist', type: 'playlist.drive.scan.click', payload: {} }));
     if (viewModeSelect) viewModeSelect.addEventListener('change', (e) => eventBus.send({ router: 'playlist', type: 'playlist.viewMode.change', payload: { mode: e.target.value } }));
     if (sortBtn) sortBtn.addEventListener('click', () => eventBus.send({ router: 'appSettings', type: 'appSettings.nav.click', payload: { key: 'playlistSort' } }));
