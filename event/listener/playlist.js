@@ -317,10 +317,15 @@ if (btnSelectionMore) {
 }
 
 if (selectionMoreMenu) {
-    selectionMoreMenu.addEventListener('click', (e) => {
+    selectionMoreMenu.addEventListener('click', async (e) => {
         const btn = e.target.closest('button[data-menu-action]');
         if (!btn) return; // không bấm trúng 1 trong 4 hành động -> không gửi gì cả, giống songActionMenu
-        eventBus.send({ router: 'playlist', type: 'playlist.selection.moreMenu.select', payload: { action: btn.dataset.menuAction } });
+        try {
+            const command = await eventBus.sendCommand({ router: 'playlist', type: 'playlist.selection.moreMenu.select', payload: { action: btn.dataset.menuAction } });
+            if (command.status !== 'completed') console.warn('[playlist.listener] Selection command không thực thi:', command.status);
+        } catch (err) {
+            console.error('[playlist.listener] Selection command thất bại:', err);
+        }
     });
 }
 
