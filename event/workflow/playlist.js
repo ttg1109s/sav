@@ -35,8 +35,8 @@ const MEDIA_SWITCH_I18N = {
     photo: { loadingKey: 'playlistView.loading.withCountPhoto', placeholderKey: 'playlistView.search.placeholderPhoto' },
 };
 
-/** mediaType -> đọc meta (field `folder` cho workflowFolder.removeItemFromAllFolders()) + xoá record (3 store/1
- * transaction). Dùng cả ở event/workflow/file-manager-storage.js. Nơi gọi gỡ khỏi folder TRƯỚC khi xoá record. */
+/** mediaType -> đọc meta để guard missing key + xoá media và folder membership atomically (4 store transaction).
+ * Dùng cả Playlist và Storage broken-media deletion. */
 const MEDIA_DELETE_ACCESSOR = {
     song: { getRecord: (key) => getMediaMeta('song', key), deleteRecord: (key) => deleteMediaWithFolderMembership('song', key) }, // service/db.js
     video: { getRecord: (key) => getMediaMeta('video', key), deleteRecord: (key) => deleteMediaWithFolderMembership('video', key) },
