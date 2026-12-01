@@ -335,11 +335,7 @@ const workflowGameplay = {
     /** Lưới phải khớp kích thước thật của `#gameplay-layer`. 2 nguồn (cùng Listener -> Router): 'visualizerViewport.window.resize'
      * (đổi cửa sổ/xoay máy) và 'gameplay.layer.resize' (ResizeObserver trên layer — bắt cả lúc layer từ ẩn sang hiện: armed lúc
      * còn ở Playlist thì start() đo canvas 0×0, lưới suy biến 1×1). Không có ván -> bỏ qua. Tính lại lưới và xáo bảng luôn. */
-    handleLayoutResize() {
-        if (appState.get('gameplayPhase') === 'idle') return;
-        this._recomputeGridGeometry();
-        this._rebuildPitchCellMap();
-    },
+
 
     /** 'playerControls.audio.ended' / 'playerControls.video.ended' lúc đang ở Game — dừng đếm giờ nghe, lưu điểm, hiện modal
      * Kết quả. Thời lượng / loại media đọc TRƯỚC khi replay()/Next dọn media hay đổi currentKey. */
