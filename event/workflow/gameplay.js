@@ -65,6 +65,7 @@ const workflowGameplay = {
     stop() {
         this._frameToRender = null;
         this._activeCanvasEffects = [];
+        if (gameplayRawInputSurface) gameplayRawInputSurface.classList.add('hidden');
     },
 
     reset() {
@@ -147,6 +148,8 @@ const workflowGameplay = {
         workflowGameplayEngine.rewindActiveMedia(); // event/workflow/gameplay-engine.js
 
         setGameplayLayerMode(gameplayLayer, 'circle'); // core/gameplay/engine-ui.js
+        gameplayRawInputSurface.classList.remove('hidden');
+        gameplayRawInputSurface.focus({ preventScroll: true });
         showGameplayLayer(gameplayLayer);
         workflowGameplayRuntime.activate('circle', this);
 
