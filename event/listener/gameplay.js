@@ -10,25 +10,6 @@
  * Phase 'ready'/'ended' có nút riêng trong modalChoice() (gọi thẳng method Workflow).
  */
 
-if (gameplayRawInputSurface) {
-    gameplayRawInputSurface.addEventListener('pointerdown', (event) => {
-        if (event.target.closest('#btn-gameplay-exit')) return;
-        const rect = gameplayRawInputSurface.getBoundingClientRect();
-        eventBus.send({
-            router: 'gameplay',
-            type: 'gameplay.rawInput',
-            payload: {
-                type: 'pointerdown',
-                x: event.clientX - rect.left,
-                y: event.clientY - rect.top,
-                pointerType: event.pointerType,
-                button: event.button,
-                buttons: event.buttons,
-                clientX: event.clientX,
-                clientY: event.clientY,
-            },
-        });
-    });
 
 if (btnGameplayExit) {
     btnGameplayExit.addEventListener('click', () => {
@@ -36,7 +17,7 @@ if (btnGameplayExit) {
     });
 }
 
-// Shared raw input capture: mode Workflow owns all interpretation.
+if (gameplayRawInputSurface) {
     gameplayRawInputSurface.addEventListener('pointerdown', (event) => {
         if (event.target.closest('#btn-gameplay-exit')) return;
         const rect = gameplayRawInputSurface.getBoundingClientRect();
@@ -78,4 +59,3 @@ if (btnGameplayExit) {
         });
     });
 }
-
