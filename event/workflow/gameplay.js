@@ -73,6 +73,10 @@ const workflowGameplay = {
 
     resize(context, geometry) {
         this._recomputeGridGeometry();
+        const { gameplayPhase, gameplayWaves } = appState.get(['gameplayPhase', 'gameplayWaves']);
+        if (gameplayPhase === 'playing' && gameplayWaves.length === 0) {
+            this._rebuildPitchCellMap();
+        }
     },
 
     update(context, deltaTime) {
