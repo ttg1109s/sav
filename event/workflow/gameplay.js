@@ -65,10 +65,12 @@ const workflowGameplay = {
     /** Shared runtime lifecycle: Canvas rendering is owned exclusively while Circle is active. */
     stop() {
         this._frameToRender = null;
+        this._activeCanvasEffects = [];
     },
 
     reset() {
         this._frameToRender = null;
+        this._activeCanvasEffects = [];
     },
 
     resize(context, geometry) {
@@ -92,10 +94,46 @@ const workflowGameplay = {
         clearGameplayCanvas(context.canvas);
         drawApproachRings(context.canvas, frame.drawOrder);
         drawTargetCircles(context.canvas, frame.targetCircles);
+        this._renderCanvasEffects(context.ctx, context.time);
     },
 
     handleInput(context, rawInput) {
         if (rawInput.type === 'pointerdown') this.handleTap(rawInput.x, rawInput.y);
+    },
+
+    _renderCanvasEffects(ctx, now) {
+        const effects = this._activeCanvasEffects || [];
+        this._activeCanvasEffects = effects.filter(effect => now - effect.startedAt < 720);
+        this._activeCanvasEffects.forEach(effect => {
+            const progress = Math.min(1, (now - effect.startedAt) / 720);
+            const alpha = 1 - progress;
+            const scale = 1 + progress * 0.65;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(effect.x, effect.y);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = effect.color;
+            ctx.shadowColor = effect.color;
+            ctx.shadowBlur = 16 * alpha;
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(5, 11 * (1 - progress * 0.2)), 0, Math.PI * 2);
+            ctx.fill();
+            effect.shardLayout.forEach((shard, index) => {
+                const angle = (Math.PI * 2 * index / effect.shardLayout.length) + (shard.rotation || 0);
+                const distance = progress * (shard.distance || 32);
+                ctx.fillRect(Math.cos(angle) * distance, Math.sin(angle) * distance, 3 * alpha, 3 * alpha);
+            });
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#fff';
+            ctx.textAlign = 'center';
+            ctx.font = '800 13px system-ui';
+            ctx.fillText(effect.tierName.toUpperCase(), 0, -24 - progress * 10);
+            if (effect.comboStreak > 1) {
+                ctx.font = '700 10px system-ui';
+                ctx.fillText('×' + effect.comboStreak, 0, -9 - progress * 10);
+            }
+            ctx.restore();
+        });
     },
 
     /** Mở layer rồi vào thẳng đếm ngược (độ khó chọn sẵn trên card Game Panel). Pha 'ready' chỉ là mốc chuyển tiếp. Đóng
@@ -264,9 +302,13 @@ const workflowGameplay = {
 
     /** Popup tier (kèm combo) + vỡ vụn tại (x,y). */
     _showResolveEffects(x, y, tierName, comboStreak, shatterColor) {
-        showTapTierPopup(gameplayTierPopupLayer, GAMEPLAY_CIRCLE_POPUP_LABEL_BY_TIER[tierName], tierName, x, y, comboStreak, GAMEPLAY_CIRCLE_CONFIG); // core/gameplay/engine-ui.js
-        const randomValues = Array.from({ length: GAMEPLAY_SHATTER_SHARD_COUNT * 2 }, () => Math.random());
-        showShatterEffect(gameplayTierPopupLayer, x, y, shatterColor, computeShatterShardLayout(GAMEPLAY_SHATTER_SHARD_COUNT, randomValues)); // core/gameplay/engine-ui.js + engine.js
+        const effect = {
+            x, y, tierName, comboStreak, color: shatterColor,
+            startedAt: performance.now(),
+            seed: randomValues,
+            shardLayout: computeShatterShardLayout(GAMEPLAY_SHATTER_SHARD_COUNT, randomValues),
+        };
+        this._activeCanvasEffects = [...(this._activeCanvasEffects || []), effect];
     },
 
     /** Spawn đúng 1 wave tại 1 pitch (dùng cho wave khơi mào lẫn từng wave của chuỗi Hard). Pitch chưa có ô -> ô giữa vùng
