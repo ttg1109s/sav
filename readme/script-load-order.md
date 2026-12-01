@@ -217,7 +217,6 @@ Mỗi file chỉ định nghĩa `TPL_*` (chuỗi HTML tĩnh) hoặc hàm `render
 47. `components/loading-shield.js` — cần: `lang/lang.js` (t)
 48. `components/app-view-stack.js`
 49. `components/playlist-view.js` — cần: `lang/lang.js` (t); `core/ui-theme/icon-svg-ui.js` (iconSvg)
-49a. `components/gameplay-arrow-stage.js` — MỚI 07/10/2026 — cần: `lang/lang.js` (t); `core/ui-theme/icon-svg-ui.js` (iconSvg)
 50. `components/gameplay-overlay.js` — cần: `core/ui-theme/icon-svg-ui.js` (iconSvg)
 51. `components/recorder-overlay.js` — cần: `lang/lang.js` (t); `core/ui-theme/icon-svg-ui.js` (iconSvg)
 52. `components/zip-download-parts.js`
@@ -611,9 +610,9 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 343. `event/workflow/number-countup.js`
 344. `event/workflow/gameplay-engine.js` — shared Canvas ownership + mode lifecycle/render/input forwarding
 345. `event/workflow/gameplay.js` — cần: `core/dom-refs.js` (gameplayLayer); `core/gameplay/circle-mode.js` (createCircleBeatTracker — gọi lúc nạp)
-345a. `event/workflow/gameplay-arrow.js` — cần: `core/dom-refs.js` (gameplayLayer, gameplayRawInputSurface); `event/workflow/gameplay-engine.js` (GAMEPLAY_TIER_LABEL_KEY_BY_NAME; resolveEndModalLabels lúc chạy)
+345a. `event/workflow/gameplay-arrow.js` — cần: `core/dom-refs.js` (gameplayLayer, gameplayViewport, gameplayRawInputSurface); `event/workflow/gameplay-engine.js` (GAMEPLAY_TIER_LABEL_KEY_BY_NAME; resolveEndModalLabels lúc chạy)
 346. `event/router/gameplay.js` — cần: `event/bus.js` (eventBus)
-347. `event/listener/gameplay.js` — cần: `core/dom-refs.js` (gameplayTapSurface, btnGameplayExit, gameplayRawInputSurface, gameplayLayer)
+347. `event/listener/gameplay.js` — cần: `core/dom-refs.js` (btnGameplayExit, gameplayRawInputSurface)
 348. `event/workflow/game-catalog.js`
 349. `event/router/game-catalog.js` — cần: `event/bus.js` (eventBus)
 350. `event/listener/game-catalog.js` — cần: `core/dom-refs.js` (gamePanelList)
