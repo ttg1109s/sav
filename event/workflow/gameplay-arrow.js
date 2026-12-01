@@ -79,7 +79,18 @@ const workflowGameplayArrow = {
         const geometry = context.geometry;
         if (!ctx || !geometry) return;
         ctx.clearRect(0, 0, geometry.width, geometry.height);
-        this._renderArrowBoard(ctx, geometry);
+        const portrait = geometry.width < geometry.height;
+        const logical = portrait
+            ? { width: geometry.height, height: geometry.width }
+            : { width: geometry.width, height: geometry.height };
+        ctx.save();
+        if (portrait) {
+            // Restore the original Arrow landscape composition in portrait phones.
+            ctx.translate(geometry.width, 0);
+            ctx.rotate(Math.PI / 2);
+        }
+        this._renderArrowBoard(ctx, logical);
+        ctx.restore();
     },
 
     handleInput(context, rawInput) {
@@ -93,12 +104,17 @@ const workflowGameplayArrow = {
         if (gameplayPhase !== 'playing') return;
         const geometry = this._layoutGeometry;
         if (!geometry) return;
-        const w = geometry.width, h = geometry.height;
-        const landscape = w > h;
-        const centerX = landscape ? w * 0.23 : w * 0.5;
+        const portrait = geometry.width < geometry.height;
+        const w = portrait ? geometry.height : geometry.width;
+        const h = portrait ? geometry.width : geometry.height;
+        // Inverse of the render rotation: logical x = screen y; logical y = screen width - screen x.
+        const x = portrait ? rawInput.y : rawInput.x;
+        const y = portrait ? geometry.width - rawInput.x : rawInput.y;
+        const landscape = true;
+        const centerX = w * 0.23;
         const centerY = h * 0.76;
         const radius = Math.max(32, Math.min(82, Math.min(w, h) * 0.13));
-        const dx = rawInput.x - centerX, dy = rawInput.y - centerY;
+        const dx = x - centerX, dy = y - centerY;
         const distance = Math.hypot(dx, dy);
         if (distance <= radius * 1.28 && distance >= radius * 0.42) {
             const angle = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
@@ -108,7 +124,7 @@ const workflowGameplayArrow = {
             return;
         }
         const commitX = landscape ? w * 0.78 : w * 0.79;
-        if (Math.hypot(rawInput.x - commitX, rawInput.y - centerY) <= Math.max(26, radius * 0.72) * 1.18) {
+        if (Math.hypot(x - commitX, y - centerY) <= Math.max(26, radius * 0.72) * 1.18) {
             this.handleCommit();
         }
     },
@@ -167,13 +183,26 @@ const workflowGameplayArrow = {
             const x = startX + index * cellSize + cellSize / 2;
             const done = !!this._round && index < this._round.inputIndex;
             const current = !!this._round && index === this._round.inputIndex;
-            ctx.fillStyle = done ? 'rgba(74,222,128,0.28)' : current ? 'rgba(56,189,248,0.3)' : 'rgba(148,163,184,0.12)';
-            ctx.strokeStyle = arrow.reversed ? '#fb7185' : current ? '#7dd3fc' : 'rgba(203,213,225,0.5)';
+            const hi = arrow.reversed ? '#fca5a5' : done ? '#86efac' : '#93c5fd';
+            const mid = arrow.reversed ? '#dc2626' : done ? '#16a34a' : '#2563eb';
+            const lo = arrow.reversed ? '#7f1d1d' : done ? '#14532d' : '#1e3a8a';
+            const cellR = cellSize * 0.38;
+            const gradient = ctx.createRadialGradient(x - cellR * 0.36, stripY - cellR * 0.42, cellR * 0.08, x, stripY, cellR);
+            gradient.addColorStop(0, hi); gradient.addColorStop(0.55, mid); gradient.addColorStop(1, lo);
+            ctx.save();
+            ctx.shadowColor = current ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.45)';
+            ctx.shadowBlur = current ? 12 : 7;
+            ctx.fillStyle = gradient;
+            ctx.beginPath(); ctx.arc(x, stripY, cellR, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = current ? '#ffffff' : 'rgba(226,232,240,0.22)';
             ctx.lineWidth = current ? 2.5 : 1;
-            ctx.beginPath(); ctx.arc(x, stripY, cellSize * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.save(); ctx.translate(x, stripY); ctx.rotate(arrow.dir * Math.PI / 4);
-            ctx.fillStyle = arrow.reversed ? '#fb7185' : '#e2e8f0';
-            ctx.beginPath(); ctx.moveTo(0, -cellSize * 0.2); ctx.lineTo(-cellSize * 0.13, cellSize * 0.13); ctx.lineTo(cellSize * 0.13, cellSize * 0.13); ctx.closePath(); ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.28)';
+            ctx.beginPath(); ctx.ellipse(x, stripY - cellR * 0.45, cellR * 0.48, cellR * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.translate(x, stripY); ctx.rotate(arrow.dir * Math.PI / 4);
+            ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 3;
+            ctx.beginPath(); ctx.moveTo(0, -cellSize * 0.23); ctx.lineTo(-cellSize * 0.15, cellSize * 0.14); ctx.lineTo(cellSize * 0.15, cellSize * 0.14); ctx.closePath(); ctx.fill();
             ctx.restore();
         });
 
