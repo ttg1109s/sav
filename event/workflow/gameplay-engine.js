@@ -103,6 +103,8 @@ const workflowGameplayRuntime = {
         this._captureAndHideAppChrome();
         this._clearCanvas();
         this._activeMode = { id: mode, api: modeApi };
+        this._lastFrameAt = 0;
+        if (gameplayRawInputSurface) gameplayRawInputSurface.classList.remove('hidden');
         this._resizeActiveMode();
         this._startRenderTask();
     },
@@ -114,6 +116,8 @@ const workflowGameplayRuntime = {
             active.api.stop(this._createContext());
         }
         this._activeMode = null;
+        this._lastFrameAt = 0;
+        if (gameplayRawInputSurface) gameplayRawInputSurface.classList.add('hidden');
         this._clearCanvas();
         this._restoreAppChrome();
     },
