@@ -51,6 +51,10 @@ const workflowGameplayArrow = {
     stop() {
         this._round = null;
         this._frameProgress = 0;
+        this._inputComplete = false;
+        this._feedbackText = '';
+        this._feedbackUntil = 0;
+        this._pressedDirection = null;
         gameplayRawInputSurface.classList.add('hidden');
     },
 
