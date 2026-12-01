@@ -87,20 +87,26 @@ const workflowGameplayArrow = {
     _handlePointerInput(rawInput) {
         const { gameplayPhase } = appState.get(['gameplayPhase']);
         if (gameplayPhase !== 'playing') return;
-        const rect = gameplayViewport.getBoundingClientRect();
-        const landscape = rect.width > rect.height;
-        const centerX = landscape ? rect.width * 0.23 : rect.width * 0.5;
-        const centerY = rect.height * 0.75;
-        const radius = Math.max(32, Math.min(82, Math.min(rect.width, rect.height) * 0.13));
+        const geometry = this._layoutGeometry;
+        if (!geometry) return;
+        const w = geometry.width, h = geometry.height;
+        const landscape = w > h;
+        const centerX = landscape ? w * 0.23 : w * 0.5;
+        const centerY = h * 0.76;
+        const radius = Math.max(32, Math.min(82, Math.min(w, h) * 0.13));
         const dx = rawInput.x - centerX, dy = rawInput.y - centerY;
         const distance = Math.hypot(dx, dy);
         if (distance <= radius * 1.28 && distance >= radius * 0.42) {
-            this._pressedDirection = null;
             const angle = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
-            this.handleDirection(Math.round(angle / (Math.PI / 4)) % 8);
+            const direction = Math.round(angle / (Math.PI / 4)) % 8;
+            this._pressedDirection = direction;
+            this.handleDirection(direction);
             return;
         }
-        if (rawInput.x > rect.width * 0.68 && rawInput.y > rect.height * 0.58) this.handleCommit();
+        const commitX = landscape ? w * 0.78 : w * 0.79;
+        if (Math.hypot(rawInput.x - commitX, rawInput.y - centerY) <= Math.max(26, radius * 0.72) * 1.18) {
+            this.handleCommit();
+        }
     },
 
     _handleKeyboardInput(rawInput) {
@@ -319,7 +325,6 @@ const workflowGameplayArrow = {
         round.elapsedMs = step.elapsedMs;
         round.lastTickAt = now;
         round.progressPercent = step.progressPercent;
-        this._frameProgress = step.progressPercent;
         this._frameProgress = step.progressPercent;
 
         if (step.hasWrapped) this._finishRound(now); // bước tuỳ chọn — chạm 100%
