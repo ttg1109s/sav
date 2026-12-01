@@ -61,6 +61,39 @@ const workflowGameplay = {
     _gridCols: 1, _gridRows: 1,        // lưới pitch→ô hiện hành (tính lại lúc resize / mở layer)
     _zoneOriginX: 0, _zoneOriginY: 0,  // góc trên-trái vùng spawn, px
 
+
+    /** Shared runtime lifecycle: Canvas rendering is owned exclusively while Circle is active. */
+    stop() {
+        this._frameToRender = null;
+    },
+
+    reset() {
+        this._frameToRender = null;
+    },
+
+    resize(context, geometry) {
+        this._recomputeGridGeometry();
+    },
+
+    update(context, deltaTime) {
+        this.tick(performance.now());
+    },
+
+    render(context) {
+        const frame = this._frameToRender;
+        if (!frame) {
+            clearGameplayCanvas(context.canvas);
+            return;
+        }
+        clearGameplayCanvas(context.canvas);
+        drawApproachRings(context.canvas, frame.drawOrder);
+        drawTargetCircles(context.canvas, frame.targetCircles);
+    },
+
+    handleInput(context, rawInput) {
+        if (rawInput.type === 'pointerdown') this.handleTap(rawInput.x, rawInput.y);
+    },
+
     /** Mở layer rồi vào thẳng đếm ngược (độ khó chọn sẵn trên card Game Panel). Pha 'ready' chỉ là mốc chuyển tiếp. Đóng
      * Game Panel (đúng hành động nút X, idempotent — phòng lối vào 'gameplay.mediaChanged'), chặn player control đáy màn
      * (gỡ ở exitToPlaylist()), đưa media về đầu. */
@@ -74,10 +107,9 @@ const workflowGameplay = {
         workflowPlaceholderPanels.close(gamePanel); // event/workflow/placeholder-panels.js
         workflowGameplayEngine.rewindActiveMedia(); // event/workflow/gameplay-engine.js
 
-        setGameplayLayerMode(gameplayLayer, 'circle'); // core/gameplay/engine-ui.js — hiện canvas/tap-surface, ẩn stage Arrow
-        showGameplayLayer(gameplayLayer); // core/gameplay/engine-ui.js
-        setPlayerControlsBlocked(true); // core/player-controls.js
-        this._recomputeGridGeometry();
+        setGameplayLayerMode(gameplayLayer, 'circle'); // core/gameplay/engine-ui.js
+        showGameplayLayer(gameplayLayer);
+        workflowGameplayRuntime.activate('circle', this);
 
         this.startCountdown();
     },
@@ -178,9 +210,7 @@ const workflowGameplay = {
         const frame = partitionCircleWaveEntries(entries, entries.map((e) => isWaveMissed(e.radius, cfg)), cfg.centerRadius); // core/gameplay/circle-mode.js
         if (frame.missed.length > 0) this._resolveMissedWaves(frame, waves, gameplayTotalScore, gameplayCircleCount, gameplayHitCounts, cfg);
 
-        clearGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
-        drawApproachRings(gameplayCanvas, frame.drawOrder); // core/gameplay/circle-mode-ui.js
-        drawTargetCircles(gameplayCanvas, frame.targetCircles); // core/gameplay/circle-mode-ui.js
+        this._frameToRender = frame;
     },
 
     /** Có beat mới: xin refresh vị trí khi nhạc biến động / qua ranh giới phrase; đủ điều kiện + roll trúng -> spawn. `refreshPending`
@@ -280,7 +310,7 @@ const workflowGameplay = {
     /** Tính lại lưới pitch→ô theo kích thước canvas hiện tại (không xáo bảng gán — _rebuildPitchCellMap()). */
     _recomputeGridGeometry() {
         const cfg = GAMEPLAY_CIRCLE_CONFIG;
-        const size = resizeGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
+        const size = workflowGameplayRuntime.resize();
         const zone = computeSpawnZoneGeometry(size.widthPx, size.heightPx, cfg.spawnZone); // core/gameplay/circle-mode.js
         const grid = computeGridGeometry(zone.widthPx, zone.heightPx, cfg.gridCellSizePx); // core/gameplay/circle-mode.js
         this._zoneOriginX = zone.originX;
@@ -374,8 +404,7 @@ const workflowGameplay = {
         workflowGameplayEngine.rewindActiveMedia(); // event/workflow/gameplay-engine.js
         hideGameplayCountdown(gameplayCountdownScreen); // core/gameplay/engine-ui.js
         hideGameplayLayer(gameplayLayer); // core/gameplay/engine-ui.js
-        setPlayerControlsBlocked(false); // core/player-controls.js — cặp với start()
-        clearGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
+        workflowGameplayRuntime.deactivate();
 
         eventBus.send({ router: 'playerControls', type: 'playerControls.backToPlaylist.click', payload: {} });
     },
