@@ -27,22 +27,41 @@ if (btnGameplayExit) {
     });
 }
 
-// Game "Arrow" — bàn phím tròn 8 hướng + nút Enter (DOM TĨNH, components/gameplay-arrow-stage.js).
-// `pointerdown` (không đợi click/pointerup) — phản hồi tức thời như tap-surface Circle, nhiều ngón bấm dồn vẫn nhận đủ.
-// Delegation trên `#gameplay-arrow-pad`: `closest('[data-arrow-dir]')` chỉ để biết nút nào bị chạm (event-bus-flow.md
-// mục 1) rồi gửi hướng 0..7. Zoom double-tap/cuộn đã chặn bằng CSS `touch-action: none` (assets/css/gameplay-arrow.css) —
-// không preventDefault để trạng thái :active (nút lún xuống) vẫn hiện.
-if (gameplayArrowPad) {
-    gameplayArrowPad.addEventListener('pointerdown', (e) => {
-        const btn = e.target.closest('[data-arrow-dir]');
-        if (!btn) return;
-        eventBus.send({ router: 'gameplay', type: 'gameplay.arrow.direction.press', payload: { dir: Number(btn.dataset.arrowDir) } });
+// Shared raw input capture: Arrow semantics stay in the active mode Workflow.
+if (gameplayRawInputSurface) {
+    gameplayRawInputSurface.addEventListener('pointerdown', (event) => {
+        if (event.target.closest('#btn-gameplay-exit')) return;
+        const rect = gameplayRawInputSurface.getBoundingClientRect();
+        eventBus.send({
+            router: 'gameplay',
+            type: 'gameplay.rawInput',
+            payload: {
+                type: 'pointerdown',
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top,
+                pointerType: event.pointerType,
+                button: event.button,
+                buttons: event.buttons,
+                clientX: event.clientX,
+                clientY: event.clientY,
+            },
+        });
     });
-}
-
-if (btnGameplayArrowCommit) {
-    btnGameplayArrowCommit.addEventListener('pointerdown', () => {
-        eventBus.send({ router: 'gameplay', type: 'gameplay.arrow.commit.press', payload: {} });
+    gameplayRawInputSurface.addEventListener('keydown', (event) => {
+        eventBus.send({
+            router: 'gameplay',
+            type: 'gameplay.rawInput',
+            payload: {
+                type: 'keydown',
+                key: event.key,
+                code: event.code,
+                repeat: event.repeat,
+                altKey: event.altKey,
+                ctrlKey: event.ctrlKey,
+                metaKey: event.metaKey,
+                shiftKey: event.shiftKey,
+            },
+        });
     });
 }
 
