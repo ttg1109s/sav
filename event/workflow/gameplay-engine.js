@@ -98,12 +98,12 @@ const workflowGameplayRuntime = {
     },
 
     activate(mode, modeApi) {
-        if (!mode || !modeApi || this._activeMode) this.deactivate();
+        if (!mode || !modeApi) return;
+        if (this._activeMode) this.deactivate();
         this._captureAndHideAppChrome();
         this._clearCanvas();
         this._activeMode = { id: mode, api: modeApi };
         this._resizeActiveMode();
-        if (typeof modeApi.start === 'function') modeApi.start(this._createContext());
         this._startRenderTask();
     },
 
@@ -140,7 +140,7 @@ const workflowGameplayRuntime = {
         }
         const ctx = gameplayCanvas.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        return { width, height, dpr };
+        return { width, height, widthPx: width, heightPx: height, dpr };
     },
 
     forwardInput(rawInput) {
@@ -154,6 +154,7 @@ const workflowGameplayRuntime = {
             canvas: gameplayCanvas,
             ctx: gameplayCanvas ? gameplayCanvas.getContext('2d') : null,
             geometry: this.resize(),
+            time: performance.now(),
             clear: () => this._clearCanvas(),
         };
     },
@@ -197,19 +198,16 @@ const workflowGameplayRuntime = {
         ctx.restore();
     },
 
-    forwardRawInput(rawInput) {
-        workflowGameplayRuntime.forwardInput(rawInput);
-    },
-
     _captureAndHideAppChrome() {
         if (this._previousShellVisibility) return;
-        const elements = [gameplayStatusBar, gameplayBottomNav, playerContainer, statsPanel];
+        const elements = [gameplayStatusBar, gameplayBottomNav, playerContainer];
         this._previousShellVisibility = elements.map((element) => ({
             element,
             hidden: !element || element.classList.contains('hidden'),
             visibility: element ? element.style.visibility : '',
             pointerEvents: element ? element.style.pointerEvents : '',
             ariaHidden: element ? element.getAttribute('aria-hidden') : null,
+            controlsBlocked: element ? element.classList.contains('gameplay-controls-blocked') : false,
         }));
         this._previousShellVisibility.forEach(({ element }) => {
             if (!element) return;
@@ -230,12 +228,19 @@ const workflowGameplayRuntime = {
             if (ariaHidden === null) element.removeAttribute('aria-hidden');
             else element.setAttribute('aria-hidden', ariaHidden);
         });
-        if (playerContainer) playerContainer.classList.remove('gameplay-controls-blocked');
+        const playerSnapshot = this._previousShellVisibility.find((item) => item.element === playerContainer);
+        if (playerContainer) playerContainer.classList.toggle('gameplay-controls-blocked', !!(playerSnapshot && playerSnapshot.controlsBlocked));
         this._previousShellVisibility = null;
     },
 };
 
+workflowGameplayRuntime.initialize();
+
 const workflowGameplayEngine = {
+    forwardRawInput(rawInput) {
+        workflowGameplayRuntime.forwardInput(rawInput);
+    },
+
 
     /** Mở phiên chơi cho game `mode` — router 'gameplay.mediaChanged' (game đang armed) và workflowGameCatalog.armGame()
      * (armed lúc đã có media). Id lạ -> bỏ qua. */
