@@ -2,9 +2,8 @@
  * event/listener/gameplay.js — TẤT CẢ listener của cụm "gameplay" (Game Mode). NẠP SAU CÙNG (sau bus,
  * router/gameplay.js, VÀ SAU dom-refs.js) — cùng quy ước mọi listener khác.
  *
- * `#gameplay-tap-surface` dùng `touchstart` (KHÔNG đợi `touchend`) — phản hồi tức thời đúng bản chất 1 rhythm game,
- * cùng khuôn `#visualizer-gesture-surface` (event/listener/visualizer-gesture.js). Gửi kèm toạ độ chạm PX THẬT (quy
- * đổi theo bounding box của tap-surface, khớp hệ toạ độ canvas) — workflowGameplay.handleTap() so với vị trí từng note.
+ * `#gameplay-raw-input-surface` chỉ thu raw Pointer/Keyboard events rồi gửi EventBus; Router chuyển cho runtime, mode
+ * Workflow tự diễn giải tọa độ/hướng và gọi gameplay logic của chính mode.
  *
  * `#btn-gameplay-exit` — nút thoát CỐ ĐỊNH (đúng vị trí #btn-open-control-center), lo phase 'playing'/'countdown'.
  * Phase 'ready'/'ended' có nút riêng trong modalChoice() (gọi thẳng method Workflow).
