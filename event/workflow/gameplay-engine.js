@@ -197,6 +197,10 @@ const workflowGameplayRuntime = {
         ctx.restore();
     },
 
+    forwardRawInput(rawInput) {
+        workflowGameplayRuntime.forwardInput(rawInput);
+    },
+
     _captureAndHideAppChrome() {
         if (this._previousShellVisibility) return;
         const elements = [gameplayStatusBar, gameplayBottomNav, playerContainer, statsPanel];
