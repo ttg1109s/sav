@@ -79,6 +79,9 @@
         // (2 màn tĩnh đó đã xoá, dùng modalChoice() thay — xem components/gameplay-overlay.js +
         // event/workflow/gameplay.js).
         // XOÁ (24/09/2026, rà soát refresh DOM) — gameModeSettingToggle (#setting-gameplay-mode-enabled): id không còn trong DOM, const luôn null.
+        const gameplayViewport = document.getElementById('gameplay-arrow-viewport');
+        const gameplayStatusBar = document.getElementById('visualizer-top-bar');
+        const gameplayBottomNav = document.getElementById('app-bottom-nav');
         const gameplayLayer = document.getElementById('gameplay-layer');
         const gameplayTapSurface = document.getElementById('gameplay-tap-surface');
         const gameplayCanvas = document.getElementById('gameplay-canvas');
