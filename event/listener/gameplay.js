@@ -19,6 +19,7 @@ if (btnGameplayExit) {
 if (gameplayRawInputSurface) {
     gameplayRawInputSurface.addEventListener('pointerdown', (event) => {
         if (event.target.closest('#btn-gameplay-exit')) return;
+        gameplayRawInputSurface.focus({ preventScroll: true });
         const rect = gameplayRawInputSurface.getBoundingClientRect();
         eventBus.send({
             router: 'gameplay',
@@ -35,13 +36,40 @@ if (gameplayRawInputSurface) {
             },
         });
     });
-    gameplayRawInputSurface.addEventListener('pointerup', () => {
-        eventBus.send({ router: 'gameplay', type: 'gameplay.rawInput', payload: { type: 'pointerup' } });
+    gameplayRawInputSurface.addEventListener('pointerup', (event) => {
+        const rect = gameplayRawInputSurface.getBoundingClientRect();
+        eventBus.send({
+            router: 'gameplay',
+            type: 'gameplay.rawInput',
+            payload: {
+                type: 'pointerup',
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top,
+                pointerType: event.pointerType,
+                button: event.button,
+                buttons: event.buttons,
+                clientX: event.clientX,
+                clientY: event.clientY,
+            },
+        });
     });
-    gameplayRawInputSurface.addEventListener('pointercancel', () => {
-        eventBus.send({ router: 'gameplay', type: 'gameplay.rawInput', payload: { type: 'pointercancel' } });
+    gameplayRawInputSurface.addEventListener('pointercancel', (event) => {
+        const rect = gameplayRawInputSurface.getBoundingClientRect();
+        eventBus.send({
+            router: 'gameplay',
+            type: 'gameplay.rawInput',
+            payload: {
+                type: 'pointercancel',
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top,
+                pointerType: event.pointerType,
+                clientX: event.clientX,
+                clientY: event.clientY,
+            },
+        });
     });
     gameplayRawInputSurface.addEventListener('keydown', (event) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(event.key)) event.preventDefault();
         eventBus.send({
             router: 'gameplay',
             type: 'gameplay.rawInput',
