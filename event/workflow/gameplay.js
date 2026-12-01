@@ -87,13 +87,11 @@ const workflowGameplay = {
 
     render(context) {
         const frame = this._frameToRender;
-        if (!frame) {
-            clearGameplayCanvas(context.canvas);
-            return;
-        }
         clearGameplayCanvas(context.canvas);
-        drawApproachRings(context.canvas, frame.drawOrder);
-        drawTargetCircles(context.canvas, frame.targetCircles);
+        if (frame) {
+            drawApproachRings(context.canvas, frame.drawOrder);
+            drawTargetCircles(context.canvas, frame.targetCircles);
+        }
         this._renderCanvasEffects(context.ctx, context.time);
     },
 
@@ -119,8 +117,8 @@ const workflowGameplay = {
             ctx.arc(0, 0, Math.max(5, 11 * (1 - progress * 0.2)), 0, Math.PI * 2);
             ctx.fill();
             effect.shardLayout.forEach((shard, index) => {
-                const angle = (Math.PI * 2 * index / effect.shardLayout.length) + (shard.rotation || 0);
-                const distance = progress * (shard.distance || 32);
+                const angle = shard.angleDeg * Math.PI / 180;
+                const distance = progress * shard.distancePx;
                 ctx.fillRect(Math.cos(angle) * distance, Math.sin(angle) * distance, 3 * alpha, 3 * alpha);
             });
             ctx.shadowBlur = 0;
