@@ -84,9 +84,7 @@
         const gameplayStatusBar = document.getElementById('visualizer-top-bar');
         const gameplayBottomNav = document.getElementById('app-bottom-nav');
         const gameplayLayer = document.getElementById('gameplay-layer');
-        const gameplayTapSurface = document.getElementById('gameplay-tap-surface');
         const gameplayCanvas = document.getElementById('gameplay-canvas');
-        const gameplayTierPopupLayer = document.getElementById('gameplay-tier-popup-layer');
         // XOÁ (24/09/2026, rà soát refresh DOM) — gameplayHudCombo (#gameplay-hud-combo): id không còn trong DOM, const luôn null.
         const btnGameplayExit = document.getElementById('btn-gameplay-exit');
         const gameplayCountdownScreen = document.getElementById('gameplay-countdown-screen');
