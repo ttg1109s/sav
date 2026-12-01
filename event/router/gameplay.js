@@ -20,6 +20,10 @@ const routerGameplay = (() => {
                 workflowGameplay.handleTap(msg.payload.x, msg.payload.y);
                 break;
 
+            case 'gameplay.rawInput':
+                workflowGameplayEngine.forwardRawInput(msg.payload);
+                break;
+
             case 'gameplay.exit.click':
                 // Nút X dùng chung mọi mode -> thoát ĐÚNG mode đang chơi.
                 workflowGameplayEngine.exitActiveMode();
