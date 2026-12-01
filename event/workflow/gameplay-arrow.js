@@ -108,36 +108,43 @@ const workflowGameplayArrow = {
         const w = geometry.width, h = geometry.height;
         const landscape = w > h;
         const pad = Math.max(18, Math.min(w, h) * 0.06);
-        const trackY = landscape ? h * 0.22 : h * 0.24;
-        const trackX = pad;
-        const trackWidth = Math.max(1, w - pad * 2);
+        const topY = landscape ? h * 0.18 : h * 0.22;
+        const trackX = pad, trackWidth = Math.max(1, w - pad * 2);
+        const progress = this._frameProgress || 0;
         const radius = Math.max(9, Math.min(18, h * 0.025));
         ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 14px system-ui';
+        ctx.fillText(`LEVEL ${this._level}`, w * 0.42, topY - 18);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(`×${(this._speedMultiplier || 1).toFixed(2)}`, w * 0.58, topY - 18);
         ctx.lineCap = 'round';
         ctx.strokeStyle = 'rgba(203,213,225,0.2)';
         ctx.lineWidth = radius * 0.65;
-        ctx.beginPath(); ctx.moveTo(trackX, trackY); ctx.lineTo(trackX + trackWidth, trackY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(trackX, topY); ctx.lineTo(trackX + trackWidth, topY); ctx.stroke();
         ctx.strokeStyle = 'rgba(56,189,248,0.72)';
-        ctx.beginPath(); ctx.moveTo(trackX, trackY); ctx.lineTo(trackX + trackWidth * (this._frameProgress || 0) / 100, trackY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(trackX, topY); ctx.lineTo(trackX + trackWidth * progress / 100, topY); ctx.stroke();
         const targetX = trackX + trackWidth * 0.8;
-        ctx.strokeStyle = 'rgba(250,204,21,0.3)';
+        ctx.strokeStyle = 'rgba(250,204,21,0.32)';
         ctx.lineWidth = radius * 1.9;
-        ctx.beginPath(); ctx.moveTo(targetX - radius * 1.4, trackY); ctx.lineTo(targetX + radius * 1.4, trackY); ctx.stroke();
-        ctx.fillStyle = '#e2e8f0';
-        ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12;
-        ctx.beginPath(); ctx.arc(trackX + trackWidth * (this._frameProgress || 0) / 100, trackY, radius, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(targetX - radius * 1.4, topY); ctx.lineTo(targetX + radius * 1.4, topY); ctx.stroke();
+        ctx.fillStyle = '#e2e8f0'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(trackX + trackWidth * progress / 100, topY, radius, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0;
+
         const arrows = this._round ? this._round.arrows : [];
         const cellSize = Math.min(50, Math.max(24, (w - pad * 2) / Math.max(1, arrows.length)));
         const stripWidth = cellSize * arrows.length;
         const startX = (w - stripWidth) / 2;
-        const stripY = landscape ? h * 0.48 : h * 0.46;
+        const stripY = landscape ? h * 0.44 : h * 0.43;
         arrows.forEach((arrow, index) => {
             const x = startX + index * cellSize + cellSize / 2;
-            const done = index < this._round.inputIndex;
-            const current = index === this._round.inputIndex;
-            ctx.fillStyle = done ? 'rgba(74,222,128,0.25)' : current ? 'rgba(56,189,248,0.26)' : 'rgba(148,163,184,0.12)';
-            ctx.strokeStyle = arrow.reversed ? '#fb7185' : current ? '#7dd3fc' : '#cbd5e1';
+            const done = !!this._round && index < this._round.inputIndex;
+            const current = !!this._round && index === this._round.inputIndex;
+            ctx.fillStyle = done ? 'rgba(74,222,128,0.28)' : current ? 'rgba(56,189,248,0.3)' : 'rgba(148,163,184,0.12)';
+            ctx.strokeStyle = arrow.reversed ? '#fb7185' : current ? '#7dd3fc' : 'rgba(203,213,225,0.5)';
             ctx.lineWidth = current ? 2.5 : 1;
             ctx.beginPath(); ctx.arc(x, stripY, cellSize * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             ctx.save(); ctx.translate(x, stripY); ctx.rotate(arrow.dir * Math.PI / 4);
@@ -145,22 +152,35 @@ const workflowGameplayArrow = {
             ctx.beginPath(); ctx.moveTo(0, -cellSize * 0.2); ctx.lineTo(-cellSize * 0.13, cellSize * 0.13); ctx.lineTo(cellSize * 0.13, cellSize * 0.13); ctx.closePath(); ctx.fill();
             ctx.restore();
         });
+
         const padCenterX = landscape ? w * 0.23 : w * 0.5;
-        const padCenterY = landscape ? h * 0.75 : h * 0.75;
+        const padCenterY = landscape ? h * 0.76 : h * 0.76;
         const padRadius = Math.max(32, Math.min(82, Math.min(w, h) * 0.13));
         ctx.strokeStyle = 'rgba(203,213,225,0.25)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(padCenterX, padCenterY, padRadius, 0, Math.PI * 2); ctx.stroke();
-        for (let dir=0; dir<8; dir++) {
+        for (let dir = 0; dir < 8; dir++) {
             const angle = -Math.PI / 2 + dir * Math.PI / 4;
             const x = padCenterX + Math.cos(angle) * padRadius * 0.72;
             const y = padCenterY + Math.sin(angle) * padRadius * 0.72;
-            ctx.fillStyle = 'rgba(148,163,184,0.18)';
+            const active = this._pressedDirection === dir;
+            ctx.fillStyle = active ? 'rgba(56,189,248,0.4)' : 'rgba(148,163,184,0.18)';
             ctx.beginPath(); ctx.arc(x, y, padRadius * 0.23, 0, Math.PI * 2); ctx.fill();
-            ctx.save(); ctx.translate(x,y); ctx.rotate(angle + Math.PI/2);
-            ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(0,-padRadius*.13); ctx.lineTo(-padRadius*.1,padRadius*.1); ctx.lineTo(padRadius*.1,padRadius*.1); ctx.closePath();ctx.fill();ctx.restore();
+            ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2);
+            ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(0, -padRadius * 0.13); ctx.lineTo(-padRadius * 0.1, padRadius * 0.1); ctx.lineTo(padRadius * 0.1, padRadius * 0.1); ctx.closePath(); ctx.fill();
+            ctx.restore();
         }
-        ctx.fillStyle = '#f8fafc'; ctx.font = '700 12px system-ui'; ctx.textAlign='center';
-        ctx.fillText('ENTER', w * 0.79, padCenterY + 4);
+        const commitX = landscape ? w * 0.78 : w * 0.79;
+        ctx.fillStyle = this._inputComplete ? 'rgba(74,222,128,0.3)' : 'rgba(148,163,184,0.18)';
+        ctx.strokeStyle = this._inputComplete ? '#4ade80' : 'rgba(203,213,225,0.3)';
+        ctx.lineWidth = this._inputComplete ? 2.5 : 1.5;
+        ctx.beginPath(); ctx.arc(commitX, padCenterY, Math.max(26, padRadius * 0.72), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.font = '700 12px system-ui';
+        ctx.fillText('ENTER', commitX, padCenterY);
+        if (this._feedbackText && performance.now() < this._feedbackUntil) {
+            ctx.fillStyle = this._feedbackColor || '#f8fafc';
+            ctx.font = '800 19px system-ui';
+            ctx.fillText(this._feedbackText, w / 2, landscape ? h * 0.58 : h * 0.62);
+        }
         ctx.restore();
     },
 
