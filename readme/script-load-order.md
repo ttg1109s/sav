@@ -400,7 +400,7 @@ của group.
 174. `core/gameplay/engine-ui.js`
 175. `core/gameplay/circle-mode.js`
 176. `core/gameplay/circle-mode-ui.js`
-176a. `core/gameplay/arrow.js` — hợp nhất cấu hình, logic chơi và cập nhật giao diện game Arrow
+176a. `core/gameplay/arrow.js` — cấu hình, logic chơi và tính toán tương tác Arrow (không sở hữu presentation)
 177. `core/gameplay/catalog.js`
 178. `core/gameplay/game-panel-ui.js`
 178a. `core/statis-panel.js` — MỚI 13/10/2026 (phép tính thuần panel Statistics — plan-debt-domains đợt 6)
@@ -609,7 +609,7 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 342. `event/workflow/photo-player.js`
 343. `event/workflow/number-countup.js`
 344. `event/workflow/gameplay-engine.js` — shared Canvas ownership + mode lifecycle/render/input forwarding
-345. `event/workflow/gameplay.js` — cần: `core/dom-refs.js` (gameplayLayer); `core/gameplay/circle-mode.js` (createCircleBeatTracker — gọi lúc nạp)
+345. `event/workflow/gameplay.js` — cần: `core/dom-refs.js` (gameplayLayer, gameplayViewport, gameplayCanvas); `core/gameplay/circle-mode.js` (createCircleBeatTracker — gọi lúc nạp)
 345a. `event/workflow/gameplay-arrow.js` — cần: `core/dom-refs.js` (gameplayLayer, gameplayViewport, gameplayRawInputSurface); `event/workflow/gameplay-engine.js` (GAMEPLAY_TIER_LABEL_KEY_BY_NAME; resolveEndModalLabels lúc chạy)
 346. `event/router/gameplay.js` — cần: `event/bus.js` (eventBus)
 347. `event/listener/gameplay.js` — cần: `core/dom-refs.js` (btnGameplayExit, gameplayRawInputSurface)
