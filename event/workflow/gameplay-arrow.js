@@ -72,6 +72,7 @@ const workflowGameplayArrow = {
 
     handleInput(context, rawInput) {
         if (rawInput.type === 'pointerdown') this._handlePointerInput(rawInput);
+        if (rawInput.type === 'pointerup' || rawInput.type === 'pointercancel') this._pressedDirection = null;
         if (rawInput.type === 'keydown') this._handleKeyboardInput(rawInput);
     },
 
@@ -86,6 +87,7 @@ const workflowGameplayArrow = {
         const dx = rawInput.x - centerX, dy = rawInput.y - centerY;
         const distance = Math.hypot(dx, dy);
         if (distance <= radius * 1.28 && distance >= radius * 0.42) {
+            this._pressedDirection = null;
             const angle = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
             this.handleDirection(Math.round(angle / (Math.PI / 4)) % 8);
             return;
@@ -100,7 +102,10 @@ const workflowGameplayArrow = {
             ArrowDown: 4, ArrowDownLeft: 5, ArrowLeft: 6, ArrowUpLeft: 7,
         };
         const direction = directionByCode[rawInput.code];
-        if (direction !== undefined) this.handleDirection(direction);
+        if (direction !== undefined) {
+            this._pressedDirection = direction;
+            this.handleDirection(direction);
+        }
         if (rawInput.code === 'Enter' || rawInput.code === 'Space') this.handleCommit();
     },
 
@@ -413,5 +418,6 @@ const workflowGameplayArrow = {
         this._speedMultiplier = 1;
         this._feedbackText = '';
         this._feedbackUntil = 0;
+        this._pressedDirection = null;
     },
 };
