@@ -19,8 +19,7 @@
  * lại (event-bus-flow.md mục 7.1). Rẽ nhánh theo kết quả nhập = object map (mục 7.2).
  *
  * NẠP SAU: core/gameplay/arrow.js,
- * core/gameplay/engine.js, core/gameplay/engine-ui.js, components/gameplay-arrow-stage.js
- * (renderGameplayArrowStripHtml), core/player-controls.js (getActiveMediaElement, setPlayerControlsBlocked),
+ * core/gameplay/engine.js, core/gameplay/engine-ui.js, core/player-controls.js (getActiveMediaElement),
  * event/workflow/gameplay-engine.js (resolveEndModalLabels, GAMEPLAY_TIER_LABEL_KEY_BY_NAME),
  * event/workflow/placeholder-panels.js, core/dom-refs.js.
  * NẠP TRƯỚC: event/router/gameplay.js.
@@ -39,6 +38,13 @@ const workflowGameplayArrow = {
     _level: 1,
     _lap: 0,
     _round: null, // { arrows, inputIndex, periodMs, elapsedMs, lastTickAt, progressPercent, isResolved } | null
+    _frameProgress: 0,
+    _speedMultiplier: 1,
+    _inputComplete: false,
+    _feedbackText: '',
+    _feedbackColor: '#f8fafc',
+    _feedbackUntil: 0,
+    _pressedDirection: null,
 
 
     /** Shared runtime contract: mode-owned Canvas presentation and raw input interpretation. */
@@ -51,6 +57,8 @@ const workflowGameplayArrow = {
     reset() {
         this._round = null;
         this._frameProgress = 0;
+        this._inputComplete = false;
+        this._feedbackText = '';
         this._paintIdleStage();
     },
 
