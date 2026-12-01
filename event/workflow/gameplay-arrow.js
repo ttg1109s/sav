@@ -70,8 +70,37 @@ const workflowGameplayArrow = {
     },
 
     handleInput(context, rawInput) {
-        if (rawInput.type === 'direction') this.handleDirection(rawInput.dir);
-        if (rawInput.type === 'commit') this.handleCommit();
+        if (rawInput.type === 'pointerdown') this._handlePointerInput(rawInput);
+        if (rawInput.type === 'keydown') this._handleKeyboardInput(rawInput);
+    },
+
+    _handlePointerInput(rawInput) {
+        const { gameplayPhase } = appState.get(['gameplayPhase']);
+        if (gameplayPhase !== 'playing') return;
+        const rect = gameplayViewport.getBoundingClientRect();
+        const landscape = rect.width > rect.height;
+        const centerX = landscape ? rect.width * 0.23 : rect.width * 0.5;
+        const centerY = rect.height * 0.75;
+        const radius = Math.max(32, Math.min(82, Math.min(rect.width, rect.height) * 0.13));
+        const dx = rawInput.x - centerX, dy = rawInput.y - centerY;
+        const distance = Math.hypot(dx, dy);
+        if (distance <= radius * 1.28 && distance >= radius * 0.42) {
+            const angle = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
+            this.handleDirection(Math.round(angle / (Math.PI / 4)) % 8);
+            return;
+        }
+        if (rawInput.x > rect.width * 0.68 && rawInput.y > rect.height * 0.58) this.handleCommit();
+    },
+
+    _handleKeyboardInput(rawInput) {
+        if (rawInput.repeat) return;
+        const directionByCode = {
+            ArrowUp: 0, ArrowUpRight: 1, ArrowRight: 2, ArrowDownRight: 3,
+            ArrowDown: 4, ArrowDownLeft: 5, ArrowLeft: 6, ArrowUpLeft: 7,
+        };
+        const direction = directionByCode[rawInput.code];
+        if (direction !== undefined) this.handleDirection(direction);
+        if (rawInput.code === 'Enter' || rawInput.code === 'Space') this.handleCommit();
     },
 
     _renderArrowBoard(ctx, geometry) {
