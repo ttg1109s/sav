@@ -45,6 +45,7 @@ const workflowGameplayArrow = {
     stop() {
         this._round = null;
         this._frameProgress = 0;
+        gameplayRawInputSurface.classList.add('hidden');
     },
 
     reset() {
@@ -181,7 +182,8 @@ const workflowGameplayArrow = {
 
         setGameplayLayerMode(gameplayLayer, GAMEPLAY_ARROW_MODE_ID); // core-ui (engine-ui.js)
         showGameplayLayer(gameplayLayer); // core-ui (engine-ui.js)
-        paintArrowTargetZone(gameplayArrowZone, gameplayArrowTarget, computeArrowTargetZoneGeometry(GAMEPLAY_ARROW_CONFIG)); // core (arrow.js) + core
+        gameplayRawInputSurface.classList.remove('hidden');
+        gameplayRawInputSurface.focus({ preventScroll: true });
         this._paintIdleStage();
         workflowGameplayRuntime.activate(GAMEPLAY_ARROW_MODE_ID, this);
 
@@ -285,7 +287,7 @@ const workflowGameplayArrow = {
         round.lastTickAt = now;
         round.progressPercent = step.progressPercent;
         this._frameProgress = step.progressPercent;
-        paintArrowCursor(gameplayArrowCursorRail, gameplayArrowTrackFill, step.progressPercent); // core (arrow.js)
+        this._frameProgress = step.progressPercent;
 
         if (step.hasWrapped) this._finishRound(now); // bước tuỳ chọn — chạm 100%
     },
@@ -334,11 +336,8 @@ const workflowGameplayArrow = {
         const timing = computeArrowRoundTiming(audioAnalysis.bpmText(), this._lap, this._diffCfg, cfg); // core + service/audio-analysis.js
         this._round = { arrows, inputIndex: 0, periodMs: timing.periodMs, elapsedMs: 0, lastTickAt: now, progressPercent: 0, isResolved: false };
 
-        paintArrowStrip(gameplayArrowStrip, renderGameplayArrowStripHtml(arrows)); // core (arrow.js) + components/gameplay-arrow-stage.js
-        paintArrowStripProgress(gameplayArrowStrip, 0); // core (arrow.js)
-        paintArrowCommitReady(btnGameplayArrowCommit, false); // core (arrow.js)
-        paintArrowCursor(gameplayArrowCursorRail, gameplayArrowTrackFill, 0); // core (arrow.js)
-        paintArrowHud(gameplayArrowLevel, gameplayArrowSpeed, this._level, timing.speedMultiplier); // core (arrow.js)
+        this._frameProgress = 0;
+        this._speedMultiplier = timing.speedMultiplier;
     },
 
     /** Nút tròn chạm 100%: vòng chưa commit -> miss; lên level rồi mở vòng mới. */
@@ -369,30 +368,30 @@ const workflowGameplayArrow = {
         appState.set('gameplayHitCounts', totals.hitCounts, { skipCheck: true });
         console.log(`writer: "workflowGameplayArrow._resolveRound", page: "gameplayHitCounts", content: "${tier.name}+1"`);
 
-        paintArrowStripResult(gameplayArrowStrip, tier.name); // core (arrow.js)
-        paintArrowCommitReady(btnGameplayArrowCommit, false); // core (arrow.js)
-        const anchor = computeArrowPopupAnchor(gameplayArrowStrip.getBoundingClientRect(), gameplayLayer.getBoundingClientRect()); // đọc kích thước (chuẩn bị) -> core thuần tính toạ độ
-        showTapTierPopup(gameplayTierPopupLayer, t(GAMEPLAY_TIER_LABEL_KEY_BY_NAME[tier.name]), tier.name, anchor.x, anchor.y, newComboByTier[tier.name] || 0, cfg); // core-ui (engine-ui.js)
+        this._feedbackText = `${t(GAMEPLAY_TIER_LABEL_KEY_BY_NAME[tier.name])}${newComboByTier[tier.name] > 1 ? ` x${newComboByTier[tier.name]}` : ''}`;
+        this._feedbackColor = tier.name === 'miss' ? '#fb7185' : '#4ade80';
+        this._feedbackUntil = performance.now() + 650;
     },
 
     /** Bấm đúng — tô lại tiến độ dải; `isComplete` -> nút Enter sáng chờ commit. */
     _paintInputProgress(isComplete) {
-        paintArrowStripProgress(gameplayArrowStrip, this._round.inputIndex); // core (arrow.js)
-        paintArrowCommitReady(btnGameplayArrowCommit, isComplete); // core (arrow.js)
+        this._inputComplete = isComplete;
     },
 
     /** Bấm sai — mọi ô về chưa nhập, dải rung. */
     _paintWrongInput() {
-        paintArrowStripProgress(gameplayArrowStrip, this._round.inputIndex); // core (arrow.js) (inputIndex đã về 0)
-        paintArrowCommitReady(btnGameplayArrowCommit, false); // core (arrow.js)
-        flashArrowStripWrong(gameplayArrowStrip); // core (arrow.js)
+        this._inputComplete = false;
+        this._feedbackText = t('gameplayArrow.input.wrong');
+        this._feedbackColor = '#fb7185';
+        this._feedbackUntil = performance.now() + 500;
     },
 
     /** Stage rỗng (trước đếm ngược / sau khi thoát / hết bài): không dải, nút tròn ở 0%, Enter tắt, HUD level đầu. */
     _paintIdleStage() {
-        paintArrowStrip(gameplayArrowStrip, ''); // core (arrow.js)
-        paintArrowCursor(gameplayArrowCursorRail, gameplayArrowTrackFill, 0); // core (arrow.js)
-        paintArrowCommitReady(btnGameplayArrowCommit, false); // core (arrow.js)
-        paintArrowHud(gameplayArrowLevel, gameplayArrowSpeed, this._level, 1); // core (arrow.js)
+        this._frameProgress = 0;
+        this._inputComplete = false;
+        this._speedMultiplier = 1;
+        this._feedbackText = '';
+        this._feedbackUntil = 0;
     },
 };
