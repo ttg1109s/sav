@@ -311,7 +311,7 @@ const workflowGameplay = {
     _recomputeGridGeometry() {
         const cfg = GAMEPLAY_CIRCLE_CONFIG;
         const size = workflowGameplayRuntime.resize();
-        const zone = computeSpawnZoneGeometry(size.widthPx, size.heightPx, cfg.spawnZone); // core/gameplay/circle-mode.js
+        const zone = computeSpawnZoneGeometry(size.width, size.height, cfg.spawnZone); // core/gameplay/circle-mode.js
         const grid = computeGridGeometry(zone.widthPx, zone.heightPx, cfg.gridCellSizePx); // core/gameplay/circle-mode.js
         this._zoneOriginX = zone.originX;
         this._zoneOriginY = zone.originY;
@@ -365,7 +365,7 @@ const workflowGameplay = {
         console.log(`writer: "workflowGameplay.onSongEnded", page: "gameplayWaves", content: "cleared"`);
         appState.set('gameplayPhase', 'ended', { skipCheck: true });
         console.log(`writer: "workflowGameplay.onSongEnded", page: "gameplayPhase", content: "ended"`);
-        clearGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
+        workflowGameplayRuntime.reset();
 
         workflowGameplayEngine.showEndModal({
             finalScore, totalScore: gameplayTotalScore, maxScore: extras.maxScore, starMax: cfg.starMax, starRating,
