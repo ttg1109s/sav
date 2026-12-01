@@ -20,6 +20,7 @@ if (gameplayRawInputSurface) {
     gameplayRawInputSurface.addEventListener('pointerdown', (event) => {
         if (event.target.closest('#btn-gameplay-exit')) return;
         gameplayRawInputSurface.focus({ preventScroll: true });
+        if (gameplayRawInputSurface.setPointerCapture) gameplayRawInputSurface.setPointerCapture(event.pointerId);
         const rect = gameplayRawInputSurface.getBoundingClientRect();
         eventBus.send({
             router: 'gameplay',
@@ -37,6 +38,9 @@ if (gameplayRawInputSurface) {
         });
     });
     gameplayRawInputSurface.addEventListener('pointerup', (event) => {
+        if (gameplayRawInputSurface.hasPointerCapture && gameplayRawInputSurface.hasPointerCapture(event.pointerId)) {
+            gameplayRawInputSurface.releasePointerCapture(event.pointerId);
+        }
         const rect = gameplayRawInputSurface.getBoundingClientRect();
         eventBus.send({
             router: 'gameplay',
@@ -54,6 +58,9 @@ if (gameplayRawInputSurface) {
         });
     });
     gameplayRawInputSurface.addEventListener('pointercancel', (event) => {
+        if (gameplayRawInputSurface.hasPointerCapture && gameplayRawInputSurface.hasPointerCapture(event.pointerId)) {
+            gameplayRawInputSurface.releasePointerCapture(event.pointerId);
+        }
         const rect = gameplayRawInputSurface.getBoundingClientRect();
         eventBus.send({
             router: 'gameplay',
