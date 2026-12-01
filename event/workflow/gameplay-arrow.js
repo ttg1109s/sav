@@ -175,7 +175,7 @@ const workflowGameplayArrow = {
         ctx.shadowBlur = 0;
 
         const arrows = this._round ? this._round.arrows : [];
-        const cellSize = Math.min(50, Math.max(24, (w - pad * 2) / Math.max(1, arrows.length)));
+        const cellSize = Math.min(112, Math.max(56, (w - pad * 2) / Math.max(1, arrows.length)));
         const stripWidth = cellSize * arrows.length;
         const startX = (w - stripWidth) / 2;
         const stripY = landscape ? h * 0.44 : h * 0.43;
