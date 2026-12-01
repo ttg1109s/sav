@@ -11,7 +11,7 @@
  * `#btn-gameplay-exit` (đúng vị trí #btn-open-control-center) bị modalChoice() (z-[130]) che lúc modal Kết quả mở — chủ ý:
  * modal có nút riêng, nút exit chỉ lo pha 'countdown'/'playing'.
  *
- * `${TPL_GAMEPLAY_ARROW_STAGE}` (components/gameplay-arrow-stage.js, nạp trước file này) chèn sau tap-surface: dưới nút
+ * `<div id="gameplay-raw-input-surface" class="absolute inset-0 pointer-events-auto hidden"></div>` (components/gameplay-arrow-stage.js, nạp trước file này) chèn sau tap-surface: dưới nút
  * exit, countdown và popup layer. Layer mang `data-game-mode` (setGameplayLayerMode(), core/gameplay/engine-ui.js) — CSS
  * (assets/css/gameplay-arrow.css) hiện stage Arrow hoặc canvas + tap-surface Circle.
  */
