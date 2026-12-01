@@ -21,7 +21,6 @@
  */
 const GAMEPLAY_MISS_SHATTER_COLOR = '#f87171'; // đỏ-400, khớp màu .gameplay-tier-popup--miss (assets/css/gameplay.css)
 const GAMEPLAY_SHATTER_SHARD_COUNT = 8;
-const GAMEPLAY_CIRCLE_POPUP_LABEL_BY_TIER = { perfect: 'PERFECT', excellent: 'EXCELLENT', good: 'GOOD', bad: 'BAD', miss: 'MISS' };
 
 // Màu wave theo mode effect đang chạy (resolveEffectConfig(), core/custom-effect.js), chốt lúc spawn. Mode lạ -> solid.
 const GAMEPLAY_CIRCLE_WAVE_COLORS_BY_EFFECT_MODE = {
@@ -61,6 +60,80 @@ const workflowGameplay = {
     _gridCols: 1, _gridRows: 1,        // lưới pitch→ô hiện hành (tính lại lúc resize / mở layer)
     _zoneOriginX: 0, _zoneOriginY: 0,  // góc trên-trái vùng spawn, px
 
+
+    /** Shared runtime lifecycle: Canvas rendering is owned exclusively while Circle is active. */
+    stop() {
+        this._frameToRender = null;
+        this._activeCanvasEffects = [];
+        if (gameplayRawInputSurface) gameplayRawInputSurface.classList.add('hidden');
+    },
+
+    reset() {
+        this._frameToRender = null;
+        this._activeCanvasEffects = [];
+    },
+
+    resize(context, geometry) {
+        this._recomputeGridGeometry();
+        const { gameplayPhase, gameplayWaves } = appState.get(['gameplayPhase', 'gameplayWaves']);
+        if (gameplayPhase === 'playing' && gameplayWaves.length === 0) {
+            this._rebuildPitchCellMap();
+        }
+    },
+
+    update(context, deltaTime) {
+        this.tick(performance.now());
+    },
+
+    render(context) {
+        const frame = this._frameToRender;
+        clearGameplayCanvas(context.canvas);
+        if (frame) {
+            drawApproachRings(context.canvas, frame.drawOrder);
+            drawTargetCircles(context.canvas, frame.targetCircles);
+        }
+        this._renderCanvasEffects(context.ctx, context.time);
+    },
+
+    handleInput(context, rawInput) {
+        if (rawInput.type === 'pointerdown') this.handleTap(rawInput.x, rawInput.y);
+    },
+
+    _renderCanvasEffects(ctx, now) {
+        const effects = this._activeCanvasEffects || [];
+        this._activeCanvasEffects = effects.filter(effect => now - effect.startedAt < 720);
+        this._activeCanvasEffects.forEach(effect => {
+            const progress = Math.min(1, (now - effect.startedAt) / 720);
+            const alpha = 1 - progress;
+            const scale = 1 + progress * 0.65;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(effect.x, effect.y);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = effect.color;
+            ctx.shadowColor = effect.color;
+            ctx.shadowBlur = 16 * alpha;
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(5, 11 * (1 - progress * 0.2)), 0, Math.PI * 2);
+            ctx.fill();
+            effect.shardLayout.forEach((shard, index) => {
+                const angle = shard.angleDeg * Math.PI / 180;
+                const distance = progress * shard.distancePx;
+                ctx.fillRect(Math.cos(angle) * distance, Math.sin(angle) * distance, 3 * alpha, 3 * alpha);
+            });
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#fff';
+            ctx.textAlign = 'center';
+            ctx.font = '800 13px system-ui';
+            ctx.fillText(effect.tierName.toUpperCase(), 0, -24 - progress * 10);
+            if (effect.comboStreak > 1) {
+                ctx.font = '700 10px system-ui';
+                ctx.fillText('×' + effect.comboStreak, 0, -9 - progress * 10);
+            }
+            ctx.restore();
+        });
+    },
+
     /** Mở layer rồi vào thẳng đếm ngược (độ khó chọn sẵn trên card Game Panel). Pha 'ready' chỉ là mốc chuyển tiếp. Đóng
      * Game Panel (đúng hành động nút X, idempotent — phòng lối vào 'gameplay.mediaChanged'), chặn player control đáy màn
      * (gỡ ở exitToPlaylist()), đưa media về đầu. */
@@ -74,10 +147,11 @@ const workflowGameplay = {
         workflowPlaceholderPanels.close(gamePanel); // event/workflow/placeholder-panels.js
         workflowGameplayEngine.rewindActiveMedia(); // event/workflow/gameplay-engine.js
 
-        setGameplayLayerMode(gameplayLayer, 'circle'); // core/gameplay/engine-ui.js — hiện canvas/tap-surface, ẩn stage Arrow
-        showGameplayLayer(gameplayLayer); // core/gameplay/engine-ui.js
-        setPlayerControlsBlocked(true); // core/player-controls.js
-        this._recomputeGridGeometry();
+        setGameplayLayerMode(gameplayLayer, 'circle'); // core/gameplay/engine-ui.js
+        gameplayRawInputSurface.classList.remove('hidden');
+        gameplayRawInputSurface.focus({ preventScroll: true });
+        showGameplayLayer(gameplayLayer);
+        workflowGameplayRuntime.activate('circle', this);
 
         this.startCountdown();
     },
@@ -178,9 +252,7 @@ const workflowGameplay = {
         const frame = partitionCircleWaveEntries(entries, entries.map((e) => isWaveMissed(e.radius, cfg)), cfg.centerRadius); // core/gameplay/circle-mode.js
         if (frame.missed.length > 0) this._resolveMissedWaves(frame, waves, gameplayTotalScore, gameplayCircleCount, gameplayHitCounts, cfg);
 
-        clearGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
-        drawApproachRings(gameplayCanvas, frame.drawOrder); // core/gameplay/circle-mode-ui.js
-        drawTargetCircles(gameplayCanvas, frame.targetCircles); // core/gameplay/circle-mode-ui.js
+        this._frameToRender = frame;
     },
 
     /** Có beat mới: xin refresh vị trí khi nhạc biến động / qua ranh giới phrase; đủ điều kiện + roll trúng -> spawn. `refreshPending`
@@ -230,9 +302,14 @@ const workflowGameplay = {
 
     /** Popup tier (kèm combo) + vỡ vụn tại (x,y). */
     _showResolveEffects(x, y, tierName, comboStreak, shatterColor) {
-        showTapTierPopup(gameplayTierPopupLayer, GAMEPLAY_CIRCLE_POPUP_LABEL_BY_TIER[tierName], tierName, x, y, comboStreak, GAMEPLAY_CIRCLE_CONFIG); // core/gameplay/engine-ui.js
         const randomValues = Array.from({ length: GAMEPLAY_SHATTER_SHARD_COUNT * 2 }, () => Math.random());
-        showShatterEffect(gameplayTierPopupLayer, x, y, shatterColor, computeShatterShardLayout(GAMEPLAY_SHATTER_SHARD_COUNT, randomValues)); // core/gameplay/engine-ui.js + engine.js
+        const effect = {
+            x, y, tierName, comboStreak, color: shatterColor,
+            startedAt: performance.now(),
+            seed: randomValues,
+            shardLayout: computeShatterShardLayout(GAMEPLAY_SHATTER_SHARD_COUNT, randomValues),
+        };
+        this._activeCanvasEffects = [...(this._activeCanvasEffects || []), effect];
     },
 
     /** Spawn đúng 1 wave tại 1 pitch (dùng cho wave khơi mào lẫn từng wave của chuỗi Hard). Pitch chưa có ô -> ô giữa vùng
@@ -280,8 +357,8 @@ const workflowGameplay = {
     /** Tính lại lưới pitch→ô theo kích thước canvas hiện tại (không xáo bảng gán — _rebuildPitchCellMap()). */
     _recomputeGridGeometry() {
         const cfg = GAMEPLAY_CIRCLE_CONFIG;
-        const size = resizeGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
-        const zone = computeSpawnZoneGeometry(size.widthPx, size.heightPx, cfg.spawnZone); // core/gameplay/circle-mode.js
+        const size = workflowGameplayRuntime.resize();
+        const zone = computeSpawnZoneGeometry(size.width, size.height, cfg.spawnZone); // core/gameplay/circle-mode.js
         const grid = computeGridGeometry(zone.widthPx, zone.heightPx, cfg.gridCellSizePx); // core/gameplay/circle-mode.js
         this._zoneOriginX = zone.originX;
         this._zoneOriginY = zone.originY;
@@ -300,15 +377,6 @@ const workflowGameplay = {
         appState.set('gameplayPitchCellMap', map, { skipCheck: true });
         console.log(`writer: "workflowGameplay._rebuildPitchCellMap", page: "gameplayPitchCellMap", content: "rebuilt pattern=${plan.patternIndex}"`);
         return map;
-    },
-
-    /** Lưới phải khớp kích thước thật của `#gameplay-layer`. 2 nguồn (cùng Listener -> Router): 'visualizerViewport.window.resize'
-     * (đổi cửa sổ/xoay máy) và 'gameplay.layer.resize' (ResizeObserver trên layer — bắt cả lúc layer từ ẩn sang hiện: armed lúc
-     * còn ở Playlist thì start() đo canvas 0×0, lưới suy biến 1×1). Không có ván -> bỏ qua. Tính lại lưới và xáo bảng luôn. */
-    handleLayoutResize() {
-        if (appState.get('gameplayPhase') === 'idle') return;
-        this._recomputeGridGeometry();
-        this._rebuildPitchCellMap();
     },
 
     /** 'playerControls.audio.ended' / 'playerControls.video.ended' lúc đang ở Game — dừng đếm giờ nghe, lưu điểm, hiện modal
@@ -335,7 +403,7 @@ const workflowGameplay = {
         console.log(`writer: "workflowGameplay.onSongEnded", page: "gameplayWaves", content: "cleared"`);
         appState.set('gameplayPhase', 'ended', { skipCheck: true });
         console.log(`writer: "workflowGameplay.onSongEnded", page: "gameplayPhase", content: "ended"`);
-        clearGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
+        workflowGameplayRuntime.reset();
 
         workflowGameplayEngine.showEndModal({
             finalScore, totalScore: gameplayTotalScore, maxScore: extras.maxScore, starMax: cfg.starMax, starRating,
@@ -374,8 +442,7 @@ const workflowGameplay = {
         workflowGameplayEngine.rewindActiveMedia(); // event/workflow/gameplay-engine.js
         hideGameplayCountdown(gameplayCountdownScreen); // core/gameplay/engine-ui.js
         hideGameplayLayer(gameplayLayer); // core/gameplay/engine-ui.js
-        setPlayerControlsBlocked(false); // core/player-controls.js — cặp với start()
-        clearGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
+        workflowGameplayRuntime.deactivate();
 
         eventBus.send({ router: 'playerControls', type: 'playerControls.backToPlaylist.click', payload: {} });
     },
@@ -396,6 +463,6 @@ const workflowGameplay = {
         appState.set('gameplayRefreshPending', false, { skipCheck: true });
         console.log(`writer: "workflowGameplay._resetSessionCounters", page: "gameplayRefreshPending", content: "false"`);
 
-        clearGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
+        workflowGameplayRuntime.reset();
     },
 };

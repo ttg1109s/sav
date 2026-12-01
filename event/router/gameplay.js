@@ -16,27 +16,13 @@ const routerGameplay = (() => {
     function handle(msg) {
         switch (msg.type) {
 
-            case 'gameplay.tap.press':
-                workflowGameplay.handleTap(msg.payload.x, msg.payload.y);
+            case 'gameplay.rawInput':
+                workflowGameplayEngine.forwardRawInput(msg.payload);
                 break;
 
             case 'gameplay.exit.click':
                 // Nút X dùng chung mọi mode -> thoát ĐÚNG mode đang chơi.
                 workflowGameplayEngine.exitActiveMode();
-                break;
-
-            // Game "Arrow" — bàn phím tròn 8 hướng + nút Enter (event/listener/gameplay.js).
-            case 'gameplay.arrow.direction.press':
-                workflowGameplayArrow.handleDirection(msg.payload.dir);
-                break;
-
-            case 'gameplay.arrow.commit.press':
-                workflowGameplayArrow.handleCommit();
-                break;
-
-            // `#gameplay-layer` đổi kích thước (ResizeObserver, event/listener/gameplay.js) — kể cả lúc chuyển ẩn -> hiện.
-            case 'gameplay.layer.resize':
-                workflowGameplay.handleLayoutResize();
                 break;
 
             case 'gameplay.mediaChanged': {

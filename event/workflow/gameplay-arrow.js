@@ -19,8 +19,7 @@
  * lại (event-bus-flow.md mục 7.1). Rẽ nhánh theo kết quả nhập = object map (mục 7.2).
  *
  * NẠP SAU: core/gameplay/arrow.js,
- * core/gameplay/engine.js, core/gameplay/engine-ui.js, components/gameplay-arrow-stage.js
- * (renderGameplayArrowStripHtml), core/player-controls.js (getActiveMediaElement, setPlayerControlsBlocked),
+ * core/gameplay/engine.js, core/gameplay/engine-ui.js, core/player-controls.js (getActiveMediaElement),
  * event/workflow/gameplay-engine.js (resolveEndModalLabels, GAMEPLAY_TIER_LABEL_KEY_BY_NAME),
  * event/workflow/placeholder-panels.js, core/dom-refs.js.
  * NẠP TRƯỚC: event/router/gameplay.js.
@@ -39,6 +38,175 @@ const workflowGameplayArrow = {
     _level: 1,
     _lap: 0,
     _round: null, // { arrows, inputIndex, periodMs, elapsedMs, lastTickAt, progressPercent, isResolved } | null
+    _frameProgress: 0,
+    _speedMultiplier: 1,
+    _inputComplete: false,
+    _feedbackText: '',
+    _feedbackColor: '#f8fafc',
+    _feedbackUntil: 0,
+    _pressedDirection: null,
+
+
+    /** Shared runtime contract: mode-owned Canvas presentation and raw input interpretation. */
+    stop() {
+        this._round = null;
+        this._frameProgress = 0;
+        this._inputComplete = false;
+        this._feedbackText = '';
+        this._feedbackUntil = 0;
+        this._pressedDirection = null;
+        gameplayRawInputSurface.classList.add('hidden');
+    },
+
+    reset() {
+        this._round = null;
+        this._frameProgress = 0;
+        this._inputComplete = false;
+        this._feedbackText = '';
+        this._paintIdleStage();
+    },
+
+    resize(context, geometry) {
+        this._layoutGeometry = geometry;
+    },
+
+    update(context, deltaTime) {
+        this.tick(performance.now());
+    },
+
+    render(context) {
+        const ctx = context.ctx;
+        const geometry = context.geometry;
+        if (!ctx || !geometry) return;
+        ctx.clearRect(0, 0, geometry.width, geometry.height);
+        this._renderArrowBoard(ctx, geometry);
+    },
+
+    handleInput(context, rawInput) {
+        if (rawInput.type === 'pointerdown') this._handlePointerInput(rawInput);
+        if (rawInput.type === 'pointerup' || rawInput.type === 'pointercancel') this._pressedDirection = null;
+        if (rawInput.type === 'keydown') this._handleKeyboardInput(rawInput);
+    },
+
+    _handlePointerInput(rawInput) {
+        const { gameplayPhase } = appState.get(['gameplayPhase']);
+        if (gameplayPhase !== 'playing') return;
+        const geometry = this._layoutGeometry;
+        if (!geometry) return;
+        const w = geometry.width, h = geometry.height;
+        const landscape = w > h;
+        const centerX = landscape ? w * 0.23 : w * 0.5;
+        const centerY = h * 0.76;
+        const radius = Math.max(32, Math.min(82, Math.min(w, h) * 0.13));
+        const dx = rawInput.x - centerX, dy = rawInput.y - centerY;
+        const distance = Math.hypot(dx, dy);
+        if (distance <= radius * 1.28 && distance >= radius * 0.42) {
+            const angle = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
+            const direction = Math.round(angle / (Math.PI / 4)) % 8;
+            this._pressedDirection = direction;
+            this.handleDirection(direction);
+            return;
+        }
+        const commitX = landscape ? w * 0.78 : w * 0.79;
+        if (Math.hypot(rawInput.x - commitX, rawInput.y - centerY) <= Math.max(26, radius * 0.72) * 1.18) {
+            this.handleCommit();
+        }
+    },
+
+    _handleKeyboardInput(rawInput) {
+        if (rawInput.repeat) return;
+        const directionByCode = {
+            ArrowUp: 0, ArrowRight: 2, ArrowDown: 4, ArrowLeft: 6,
+            Numpad8: 0, Numpad9: 1, Numpad6: 2, Numpad3: 3,
+            Numpad2: 4, Numpad1: 5, Numpad4: 6, Numpad7: 7,
+        };
+        const direction = directionByCode[rawInput.code];
+        if (direction !== undefined) {
+            this._pressedDirection = direction;
+            this.handleDirection(direction);
+        }
+        if (rawInput.code === 'Enter' || rawInput.code === 'Space') this.handleCommit();
+    },
+
+    _renderArrowBoard(ctx, geometry) {
+        const w = geometry.width, h = geometry.height;
+        const landscape = w > h;
+        const pad = Math.max(18, Math.min(w, h) * 0.06);
+        const topY = landscape ? h * 0.18 : h * 0.22;
+        const trackX = pad, trackWidth = Math.max(1, w - pad * 2);
+        const progress = this._frameProgress || 0;
+        const radius = Math.max(9, Math.min(18, h * 0.025));
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 14px system-ui';
+        ctx.fillText(`LEVEL ${this._level}`, w * 0.42, topY - 18);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(`×${(this._speedMultiplier || 1).toFixed(2)}`, w * 0.58, topY - 18);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(203,213,225,0.2)';
+        ctx.lineWidth = radius * 0.65;
+        ctx.beginPath(); ctx.moveTo(trackX, topY); ctx.lineTo(trackX + trackWidth, topY); ctx.stroke();
+        ctx.strokeStyle = 'rgba(56,189,248,0.72)';
+        ctx.beginPath(); ctx.moveTo(trackX, topY); ctx.lineTo(trackX + trackWidth * progress / 100, topY); ctx.stroke();
+        const targetX = trackX + trackWidth * 0.8;
+        ctx.strokeStyle = 'rgba(250,204,21,0.32)';
+        ctx.lineWidth = radius * 1.9;
+        ctx.beginPath(); ctx.moveTo(targetX - radius * 1.4, topY); ctx.lineTo(targetX + radius * 1.4, topY); ctx.stroke();
+        ctx.fillStyle = '#e2e8f0'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(trackX + trackWidth * progress / 100, topY, radius, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+
+        const arrows = this._round ? this._round.arrows : [];
+        const cellSize = Math.min(50, Math.max(24, (w - pad * 2) / Math.max(1, arrows.length)));
+        const stripWidth = cellSize * arrows.length;
+        const startX = (w - stripWidth) / 2;
+        const stripY = landscape ? h * 0.44 : h * 0.43;
+        arrows.forEach((arrow, index) => {
+            const x = startX + index * cellSize + cellSize / 2;
+            const done = !!this._round && index < this._round.inputIndex;
+            const current = !!this._round && index === this._round.inputIndex;
+            ctx.fillStyle = done ? 'rgba(74,222,128,0.28)' : current ? 'rgba(56,189,248,0.3)' : 'rgba(148,163,184,0.12)';
+            ctx.strokeStyle = arrow.reversed ? '#fb7185' : current ? '#7dd3fc' : 'rgba(203,213,225,0.5)';
+            ctx.lineWidth = current ? 2.5 : 1;
+            ctx.beginPath(); ctx.arc(x, stripY, cellSize * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.save(); ctx.translate(x, stripY); ctx.rotate(arrow.dir * Math.PI / 4);
+            ctx.fillStyle = arrow.reversed ? '#fb7185' : '#e2e8f0';
+            ctx.beginPath(); ctx.moveTo(0, -cellSize * 0.2); ctx.lineTo(-cellSize * 0.13, cellSize * 0.13); ctx.lineTo(cellSize * 0.13, cellSize * 0.13); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        });
+
+        const padCenterX = landscape ? w * 0.23 : w * 0.5;
+        const padCenterY = landscape ? h * 0.76 : h * 0.76;
+        const padRadius = Math.max(32, Math.min(82, Math.min(w, h) * 0.13));
+        ctx.strokeStyle = 'rgba(203,213,225,0.25)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(padCenterX, padCenterY, padRadius, 0, Math.PI * 2); ctx.stroke();
+        for (let dir = 0; dir < 8; dir++) {
+            const angle = -Math.PI / 2 + dir * Math.PI / 4;
+            const x = padCenterX + Math.cos(angle) * padRadius * 0.72;
+            const y = padCenterY + Math.sin(angle) * padRadius * 0.72;
+            const active = this._pressedDirection === dir;
+            ctx.fillStyle = active ? 'rgba(56,189,248,0.4)' : 'rgba(148,163,184,0.18)';
+            ctx.beginPath(); ctx.arc(x, y, padRadius * 0.23, 0, Math.PI * 2); ctx.fill();
+            ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2);
+            ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(0, -padRadius * 0.13); ctx.lineTo(-padRadius * 0.1, padRadius * 0.1); ctx.lineTo(padRadius * 0.1, padRadius * 0.1); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+        const commitX = landscape ? w * 0.78 : w * 0.79;
+        ctx.fillStyle = this._inputComplete ? 'rgba(74,222,128,0.3)' : 'rgba(148,163,184,0.18)';
+        ctx.strokeStyle = this._inputComplete ? '#4ade80' : 'rgba(203,213,225,0.3)';
+        ctx.lineWidth = this._inputComplete ? 2.5 : 1.5;
+        ctx.beginPath(); ctx.arc(commitX, padCenterY, Math.max(26, padRadius * 0.72), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.font = '700 12px system-ui';
+        ctx.fillText('ENTER', commitX, padCenterY);
+        if (this._feedbackText && performance.now() < this._feedbackUntil) {
+            ctx.fillStyle = this._feedbackColor || '#f8fafc';
+            ctx.font = '800 19px system-ui';
+            ctx.fillText(this._feedbackText, w / 2, landscape ? h * 0.58 : h * 0.62);
+        }
+        ctx.restore();
+    },
 
     // ===================== Vòng đời phiên =====================
 
@@ -58,10 +226,10 @@ const workflowGameplayArrow = {
 
         setGameplayLayerMode(gameplayLayer, GAMEPLAY_ARROW_MODE_ID); // core-ui (engine-ui.js)
         showGameplayLayer(gameplayLayer); // core-ui (engine-ui.js)
-        setPlayerControlsBlocked(true); // core (player-controls.js)
-        setGameplayPlayerBarHidden(playerContainer, false); // Arrow keeps the bottom player bar visible
-        paintArrowTargetZone(gameplayArrowZone, gameplayArrowTarget, computeArrowTargetZoneGeometry(GAMEPLAY_ARROW_CONFIG)); // core (arrow.js) + core
+        gameplayRawInputSurface.classList.remove('hidden');
+        gameplayRawInputSurface.focus({ preventScroll: true });
         this._paintIdleStage();
+        workflowGameplayRuntime.activate(GAMEPLAY_ARROW_MODE_ID, this);
 
         this.startCountdown();
     },
@@ -103,8 +271,7 @@ const workflowGameplayArrow = {
         workflowGameplayEngine.rewindActiveMedia(); // event/workflow/gameplay-engine.js
         hideGameplayCountdown(gameplayCountdownScreen); // core-ui
         hideGameplayLayer(gameplayLayer); // core-ui
-        setPlayerControlsBlocked(false); // core (player-controls.js)
-        setGameplayPlayerBarHidden(playerContainer, false); // core-ui
+        workflowGameplayRuntime.deactivate();
         this._paintIdleStage();
 
         eventBus.send({ router: 'playerControls', type: 'playerControls.backToPlaylist.click', payload: {} });
@@ -163,7 +330,7 @@ const workflowGameplayArrow = {
         round.elapsedMs = step.elapsedMs;
         round.lastTickAt = now;
         round.progressPercent = step.progressPercent;
-        paintArrowCursor(gameplayArrowCursorRail, gameplayArrowTrackFill, step.progressPercent); // core (arrow.js)
+        this._frameProgress = step.progressPercent;
 
         if (step.hasWrapped) this._finishRound(now); // bước tuỳ chọn — chạm 100%
     },
@@ -212,11 +379,8 @@ const workflowGameplayArrow = {
         const timing = computeArrowRoundTiming(audioAnalysis.bpmText(), this._lap, this._diffCfg, cfg); // core + service/audio-analysis.js
         this._round = { arrows, inputIndex: 0, periodMs: timing.periodMs, elapsedMs: 0, lastTickAt: now, progressPercent: 0, isResolved: false };
 
-        paintArrowStrip(gameplayArrowStrip, renderGameplayArrowStripHtml(arrows)); // core (arrow.js) + components/gameplay-arrow-stage.js
-        paintArrowStripProgress(gameplayArrowStrip, 0); // core (arrow.js)
-        paintArrowCommitReady(btnGameplayArrowCommit, false); // core (arrow.js)
-        paintArrowCursor(gameplayArrowCursorRail, gameplayArrowTrackFill, 0); // core (arrow.js)
-        paintArrowHud(gameplayArrowLevel, gameplayArrowSpeed, this._level, timing.speedMultiplier); // core (arrow.js)
+        this._frameProgress = 0;
+        this._speedMultiplier = timing.speedMultiplier;
     },
 
     /** Nút tròn chạm 100%: vòng chưa commit -> miss; lên level rồi mở vòng mới. */
@@ -247,30 +411,31 @@ const workflowGameplayArrow = {
         appState.set('gameplayHitCounts', totals.hitCounts, { skipCheck: true });
         console.log(`writer: "workflowGameplayArrow._resolveRound", page: "gameplayHitCounts", content: "${tier.name}+1"`);
 
-        paintArrowStripResult(gameplayArrowStrip, tier.name); // core (arrow.js)
-        paintArrowCommitReady(btnGameplayArrowCommit, false); // core (arrow.js)
-        const anchor = computeArrowPopupAnchor(gameplayArrowStrip.getBoundingClientRect(), gameplayLayer.getBoundingClientRect()); // đọc kích thước (chuẩn bị) -> core thuần tính toạ độ
-        showTapTierPopup(gameplayTierPopupLayer, t(GAMEPLAY_TIER_LABEL_KEY_BY_NAME[tier.name]), tier.name, anchor.x, anchor.y, newComboByTier[tier.name] || 0, cfg); // core-ui (engine-ui.js)
+        this._feedbackText = `${t(GAMEPLAY_TIER_LABEL_KEY_BY_NAME[tier.name])}${newComboByTier[tier.name] > 1 ? ` x${newComboByTier[tier.name]}` : ''}`;
+        this._feedbackColor = tier.name === 'miss' ? '#fb7185' : '#4ade80';
+        this._feedbackUntil = performance.now() + 650;
     },
 
     /** Bấm đúng — tô lại tiến độ dải; `isComplete` -> nút Enter sáng chờ commit. */
     _paintInputProgress(isComplete) {
-        paintArrowStripProgress(gameplayArrowStrip, this._round.inputIndex); // core (arrow.js)
-        paintArrowCommitReady(btnGameplayArrowCommit, isComplete); // core (arrow.js)
+        this._inputComplete = isComplete;
     },
 
     /** Bấm sai — mọi ô về chưa nhập, dải rung. */
     _paintWrongInput() {
-        paintArrowStripProgress(gameplayArrowStrip, this._round.inputIndex); // core (arrow.js) (inputIndex đã về 0)
-        paintArrowCommitReady(btnGameplayArrowCommit, false); // core (arrow.js)
-        flashArrowStripWrong(gameplayArrowStrip); // core (arrow.js)
+        this._inputComplete = false;
+        this._feedbackText = t('gameplayArrow.input.wrong');
+        this._feedbackColor = '#fb7185';
+        this._feedbackUntil = performance.now() + 500;
     },
 
     /** Stage rỗng (trước đếm ngược / sau khi thoát / hết bài): không dải, nút tròn ở 0%, Enter tắt, HUD level đầu. */
     _paintIdleStage() {
-        paintArrowStrip(gameplayArrowStrip, ''); // core (arrow.js)
-        paintArrowCursor(gameplayArrowCursorRail, gameplayArrowTrackFill, 0); // core (arrow.js)
-        paintArrowCommitReady(btnGameplayArrowCommit, false); // core (arrow.js)
-        paintArrowHud(gameplayArrowLevel, gameplayArrowSpeed, this._level, 1); // core (arrow.js)
+        this._frameProgress = 0;
+        this._inputComplete = false;
+        this._speedMultiplier = 1;
+        this._feedbackText = '';
+        this._feedbackUntil = 0;
+        this._pressedDirection = null;
     },
 };

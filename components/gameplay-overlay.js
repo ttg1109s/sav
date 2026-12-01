@@ -3,30 +3,26 @@
  * (components/visualizer-overlay.js nội suy `${TPL_GAMEPLAY_OVERLAY}` — file này nạp trước file đó, xem index.html); kèm
  * template thân modal Kết quả (render*() dưới cùng, gọi từ event/workflow/gameplay-engine.js).
  *
- * `#gameplay-canvas`: vẽ circle + wave (core/gameplay/circle-mode-ui.js, nền trong suốt cho visualizer xuyên qua).
- * `#gameplay-tier-popup-layer`: chữ tier nổi + hiệu ứng vỡ vụn bằng DOM + CSS animation (core/gameplay/engine-ui.js).
- * `#gameplay-tap-surface`: lớp bắt chạm riêng của Game, nằm trên `#visualizer-gesture-surface` nên chiếm chạm trước.
+ * `#gameplay-canvas`: shared backing store; Circle/Arrow tự vẽ toàn bộ presentation theo mode.
+ * `#gameplay-raw-input-surface`: một lớp nhận raw pointer/keyboard; không mang semantics của mode.
  * z-[65] cao hơn mốc cao nhất trong `#visualizer-ui` (z-[60] của #subtitle-display).
  *
  * `#btn-gameplay-exit` (đúng vị trí #btn-open-control-center) bị modalChoice() (z-[130]) che lúc modal Kết quả mở — chủ ý:
  * modal có nút riêng, nút exit chỉ lo pha 'countdown'/'playing'.
  *
- * `${TPL_GAMEPLAY_ARROW_STAGE}` (components/gameplay-arrow-stage.js, nạp trước file này) chèn sau tap-surface: dưới nút
- * exit, countdown và popup layer. Layer mang `data-game-mode` (setGameplayLayerMode(), core/gameplay/engine-ui.js) — CSS
- * (assets/css/gameplay-arrow.css) hiện stage Arrow hoặc canvas + tap-surface Circle.
+ * `#gameplay-raw-input-surface`: bề mặt nhận raw pointer/keyboard input; Listener chỉ forward qua EventBus.
+ * Canvas là bề mặt render duy nhất cho cả Circle và Arrow; layer cố định chứa shared Exit.
  */
 const TPL_GAMEPLAY_OVERLAY = `
             <div id="gameplay-layer" class="hidden absolute inset-0 z-[65]">
                 <div id="gameplay-arrow-viewport" class="absolute inset-0 overflow-hidden">
-                    <div id="gameplay-tap-surface" class="absolute inset-0 pointer-events-auto"></div>
-${TPL_GAMEPLAY_ARROW_STAGE}
+                    <div id="gameplay-raw-input-surface" class="absolute inset-0 pointer-events-auto hidden" tabindex="0"></div>
 
                     <button id="btn-gameplay-exit" class="absolute top-4 left-3 sm:left-6 z-20 w-10 h-10 shrink-0 flex items-center justify-center glass-panel hover:bg-white/10 rounded-full transition-colors shadow-lg pointer-events-auto">
                         ${iconSvg('x', 'h-5 w-5 text-slate-300')}
                     </button>
 
                     <canvas id="gameplay-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
-                    <div id="gameplay-tier-popup-layer" class="absolute inset-0 pointer-events-none"></div>
 
                     <div id="gameplay-countdown-screen" class="hidden absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
                         <div id="gameplay-countdown-number" class="gameplay-countdown-number">5</div>
