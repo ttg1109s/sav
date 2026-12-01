@@ -11,15 +11,14 @@
  * `#btn-gameplay-exit` (đúng vị trí #btn-open-control-center) bị modalChoice() (z-[130]) che lúc modal Kết quả mở — chủ ý:
  * modal có nút riêng, nút exit chỉ lo pha 'countdown'/'playing'.
  *
- * `<div id="gameplay-raw-input-surface" class="absolute inset-0 pointer-events-auto hidden"></div>` (components/gameplay-arrow-stage.js, nạp trước file này) chèn sau tap-surface: dưới nút
- * exit, countdown và popup layer. Layer mang `data-game-mode` (setGameplayLayerMode(), core/gameplay/engine-ui.js) — CSS
- * (assets/css/gameplay-arrow.css) hiện stage Arrow hoặc canvas + tap-surface Circle.
+ * `#gameplay-raw-input-surface`: bề mặt nhận raw pointer/keyboard input; Listener chỉ forward qua EventBus.
+ * Canvas là bề mặt render duy nhất cho cả Circle và Arrow; layer cố định chứa shared Exit.
  */
 const TPL_GAMEPLAY_OVERLAY = `
             <div id="gameplay-layer" class="hidden absolute inset-0 z-[65]">
                 <div id="gameplay-arrow-viewport" class="absolute inset-0 overflow-hidden">
                     <div id="gameplay-tap-surface" class="absolute inset-0 pointer-events-auto"></div>
-<div id="gameplay-raw-input-surface" class="absolute inset-0 pointer-events-auto hidden" tabindex="0"></div>
+                    <div id="gameplay-raw-input-surface" class="absolute inset-0 pointer-events-auto hidden" tabindex="0"></div>
 
                     <button id="btn-gameplay-exit" class="absolute top-4 left-3 sm:left-6 z-20 w-10 h-10 shrink-0 flex items-center justify-center glass-panel hover:bg-white/10 rounded-full transition-colors shadow-lg pointer-events-auto">
                         ${iconSvg('x', 'h-5 w-5 text-slate-300')}
