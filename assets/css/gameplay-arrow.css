@@ -1,5 +1,5 @@
-/* Arrow presentation is painted by event/workflow/gameplay-arrow.js on the shared Canvas.
- * This file only scopes ownership of the raw input capture surface to Arrow mode. */
+/* Gameplay Canvas renders all mode-owned presentation; this surface captures raw input only. */
+#gameplay-layer[data-game-mode="circle"] #gameplay-raw-input-surface,
 #gameplay-layer[data-game-mode="arrow"] #gameplay-raw-input-surface {
     display: block;
     touch-action: none;
@@ -9,5 +9,7 @@
     -webkit-tap-highlight-color: transparent;
     outline: none;
 }
-#gameplay-layer[data-game-mode="arrow"] #gameplay-tap-surface { display: none; }
-#gameplay-layer:not([data-game-mode="arrow"]) #gameplay-raw-input-surface { display: none; }
+#gameplay-layer[data-game-mode="circle"] #gameplay-tap-surface,
+#gameplay-layer[data-game-mode="arrow"] #gameplay-tap-surface {
+    display: none;
+}
