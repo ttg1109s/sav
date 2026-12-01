@@ -84,6 +84,153 @@ const GAMEPLAY_REWIND_GATE_BY_VIDEO = {
     false: () => workflowPlayerControls.runGatedSeek(audioPlayer, 0, false), // event/workflow/player-controls.js
 };
 
+const workflowGameplayRuntime = {
+    _activeMode: null,
+    _rafTask: 'gameplayCanvasRender',
+    _resizeObserver: null,
+    _previousShellVisibility: null,
+
+    /** Shared Canvas host; mode implementations own presentation and input semantics. */
+    initialize() {
+        if (!gameplayViewport || !gameplayCanvas) return;
+        this._resizeObserver = new ResizeObserver(() => this._resizeActiveMode());
+        this._resizeObserver.observe(gameplayViewport);
+    },
+
+    activate(mode, modeApi) {
+        if (!mode || !modeApi || this._activeMode) this.deactivate();
+        this._captureAndHideAppChrome();
+        this._clearCanvas();
+        this._activeMode = { id: mode, api: modeApi };
+        this._resizeActiveMode();
+        if (typeof modeApi.start === 'function') modeApi.start(this._createContext());
+        this._startRenderTask();
+    },
+
+    deactivate() {
+        const active = this._activeMode;
+        taskManager.kill(this._rafTask);
+        if (active && typeof active.api.stop === 'function') {
+            active.api.stop(this._createContext());
+        }
+        this._activeMode = null;
+        this._clearCanvas();
+        this._restoreAppChrome();
+    },
+
+    reset() {
+        if (!this._activeMode) return;
+        const api = this._activeMode.api;
+        this._clearCanvas();
+        if (typeof api.reset === 'function') api.reset(this._createContext());
+        this._resizeActiveMode();
+    },
+
+    resize() {
+        if (!gameplayCanvas) return { width: 0, height: 0, dpr: 1 };
+        const rect = gameplayViewport.getBoundingClientRect();
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        const width = Math.max(1, rect.width);
+        const height = Math.max(1, rect.height);
+        const changed = gameplayCanvas.width !== Math.round(width * dpr) ||
+            gameplayCanvas.height !== Math.round(height * dpr);
+        if (changed) {
+            gameplayCanvas.width = Math.round(width * dpr);
+            gameplayCanvas.height = Math.round(height * dpr);
+        }
+        const ctx = gameplayCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { width, height, dpr };
+    },
+
+    forwardInput(rawInput) {
+        const active = this._activeMode;
+        if (!active || typeof active.api.handleInput !== 'function') return;
+        active.api.handleInput(this._createContext(), rawInput);
+    },
+
+    _createContext() {
+        return {
+            canvas: gameplayCanvas,
+            ctx: gameplayCanvas ? gameplayCanvas.getContext('2d') : null,
+            geometry: this.resize(),
+            clear: () => this._clearCanvas(),
+        };
+    },
+
+    _resizeActiveMode() {
+        const geometry = this.resize();
+        const active = this._activeMode;
+        if (active && typeof active.api.resize === 'function') {
+            active.api.resize(this._createContext(), geometry);
+        }
+    },
+
+    _startRenderTask() {
+        taskManager.kill(this._rafTask);
+        taskManager.addNew(this._rafTask, {
+            time: 0, mode: 'raf', count: 0,
+            exe: () => this._renderFrame(),
+        });
+        taskManager.operator(this._rafTask, 'enabled');
+    },
+
+    _renderFrame() {
+        const active = this._activeMode;
+        if (!active) return;
+        const now = performance.now();
+        const deltaTime = Math.min(100, Math.max(0, now - (this._lastFrameAt || now)));
+        this._lastFrameAt = now;
+        const context = this._createContext();
+        if (typeof active.api.update === 'function') active.api.update(context, deltaTime);
+        if (this._activeMode === active && typeof active.api.render === 'function') {
+            active.api.render(context);
+        }
+    },
+
+    _clearCanvas() {
+        if (!gameplayCanvas) return;
+        const ctx = gameplayCanvas.getContext('2d');
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, gameplayCanvas.width, gameplayCanvas.height);
+        ctx.restore();
+    },
+
+    _captureAndHideAppChrome() {
+        if (this._previousShellVisibility) return;
+        const elements = [gameplayStatusBar, gameplayBottomNav, playerContainer, statsPanel];
+        this._previousShellVisibility = elements.map((element) => ({
+            element,
+            hidden: !element || element.classList.contains('hidden'),
+            visibility: element ? element.style.visibility : '',
+            pointerEvents: element ? element.style.pointerEvents : '',
+            ariaHidden: element ? element.getAttribute('aria-hidden') : null,
+        }));
+        this._previousShellVisibility.forEach(({ element }) => {
+            if (!element) return;
+            element.classList.add('hidden');
+            element.style.pointerEvents = 'none';
+            element.setAttribute('aria-hidden', 'true');
+        });
+        if (playerContainer) playerContainer.classList.add('gameplay-controls-blocked');
+    },
+
+    _restoreAppChrome() {
+        if (!this._previousShellVisibility) return;
+        this._previousShellVisibility.forEach(({ element, hidden, visibility, pointerEvents, ariaHidden }) => {
+            if (!element) return;
+            element.classList.toggle('hidden', hidden);
+            element.style.visibility = visibility;
+            element.style.pointerEvents = pointerEvents;
+            if (ariaHidden === null) element.removeAttribute('aria-hidden');
+            else element.setAttribute('aria-hidden', ariaHidden);
+        });
+        if (playerContainer) playerContainer.classList.remove('gameplay-controls-blocked');
+        this._previousShellVisibility = null;
+    },
+};
+
 const workflowGameplayEngine = {
 
     /** Mở phiên chơi cho game `mode` — router 'gameplay.mediaChanged' (game đang armed) và workflowGameCatalog.armGame()
