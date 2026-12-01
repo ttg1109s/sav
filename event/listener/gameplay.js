@@ -10,16 +10,25 @@
  * Phase 'ready'/'ended' có nút riêng trong modalChoice() (gọi thẳng method Workflow).
  */
 
-if (gameplayTapSurface) {
-    gameplayTapSurface.addEventListener('touchstart', (e) => {
-        const touch = e.changedTouches && e.changedTouches[0];
-        if (!touch) return;
-        const rect = gameplayTapSurface.getBoundingClientRect();
-        const x = touch.clientX - rect.left; // px thật — khớp hệ toạ độ canvas
-        const y = touch.clientY - rect.top;
-        eventBus.send({ router: 'gameplay', type: 'gameplay.tap.press', payload: { x, y } });
-    }, { passive: true });
-}
+if (gameplayRawInputSurface) {
+    gameplayRawInputSurface.addEventListener('pointerdown', (event) => {
+        if (event.target.closest('#btn-gameplay-exit')) return;
+        const rect = gameplayRawInputSurface.getBoundingClientRect();
+        eventBus.send({
+            router: 'gameplay',
+            type: 'gameplay.rawInput',
+            payload: {
+                type: 'pointerdown',
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top,
+                pointerType: event.pointerType,
+                button: event.button,
+                buttons: event.buttons,
+                clientX: event.clientX,
+                clientY: event.clientY,
+            },
+        });
+    });
 
 if (btnGameplayExit) {
     btnGameplayExit.addEventListener('click', () => {
@@ -27,8 +36,7 @@ if (btnGameplayExit) {
     });
 }
 
-// Shared raw input capture: Arrow semantics stay in the active mode Workflow.
-if (gameplayRawInputSurface) {
+// Shared raw input capture: mode Workflow owns all interpretation.
     gameplayRawInputSurface.addEventListener('pointerdown', (event) => {
         if (event.target.closest('#btn-gameplay-exit')) return;
         const rect = gameplayRawInputSurface.getBoundingClientRect();
