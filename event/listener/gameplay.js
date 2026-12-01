@@ -47,6 +47,12 @@ if (gameplayRawInputSurface) {
             },
         });
     });
+    gameplayRawInputSurface.addEventListener('pointerup', () => {
+        eventBus.send({ router: 'gameplay', type: 'gameplay.rawInput', payload: { type: 'pointerup' } });
+    });
+    gameplayRawInputSurface.addEventListener('pointercancel', () => {
+        eventBus.send({ router: 'gameplay', type: 'gameplay.rawInput', payload: { type: 'pointercancel' } });
+    });
     gameplayRawInputSurface.addEventListener('keydown', (event) => {
         eventBus.send({
             router: 'gameplay',
