@@ -21,7 +21,6 @@
  */
 const GAMEPLAY_MISS_SHATTER_COLOR = '#f87171'; // đỏ-400, khớp màu .gameplay-tier-popup--miss (assets/css/gameplay.css)
 const GAMEPLAY_SHATTER_SHARD_COUNT = 8;
-const GAMEPLAY_CIRCLE_POPUP_LABEL_BY_TIER = { perfect: 'PERFECT', excellent: 'EXCELLENT', good: 'GOOD', bad: 'BAD', miss: 'MISS' };
 
 // Màu wave theo mode effect đang chạy (resolveEffectConfig(), core/custom-effect.js), chốt lúc spawn. Mode lạ -> solid.
 const GAMEPLAY_CIRCLE_WAVE_COLORS_BY_EFFECT_MODE = {
@@ -300,6 +299,7 @@ const workflowGameplay = {
 
     /** Popup tier (kèm combo) + vỡ vụn tại (x,y). */
     _showResolveEffects(x, y, tierName, comboStreak, shatterColor) {
+        const randomValues = Array.from({ length: GAMEPLAY_SHATTER_SHARD_COUNT * 2 }, () => Math.random());
         const effect = {
             x, y, tierName, comboStreak, color: shatterColor,
             startedAt: performance.now(),
