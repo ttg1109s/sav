@@ -116,8 +116,9 @@ const workflowGameplayArrow = {
     _handleKeyboardInput(rawInput) {
         if (rawInput.repeat) return;
         const directionByCode = {
-            ArrowUp: 0, ArrowUpRight: 1, ArrowRight: 2, ArrowDownRight: 3,
-            ArrowDown: 4, ArrowDownLeft: 5, ArrowLeft: 6, ArrowUpLeft: 7,
+            ArrowUp: 0, ArrowRight: 2, ArrowDown: 4, ArrowLeft: 6,
+            Numpad8: 0, Numpad9: 1, Numpad6: 2, Numpad3: 3,
+            Numpad2: 4, Numpad1: 5, Numpad4: 6, Numpad7: 7,
         };
         const direction = directionByCode[rawInput.code];
         if (direction !== undefined) {
