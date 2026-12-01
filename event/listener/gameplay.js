@@ -71,11 +71,3 @@ if (gameplayRawInputSurface) {
     });
 }
 
-// Lưới pitch→ô của Game phải khớp kích thước thật của `#gameplay-layer`, kể cả lúc layer chuyển từ ẩn (0×0, đang ở
-// Playlist) sang hiện — `window.resize` không bắn khi chỉ đổi `display`, nên theo dõi chính layer
-// (xem workflowGameplay.handleLayoutResize()).
-if (gameplayLayer) {
-    new ResizeObserver(() => {
-        eventBus.send({ router: 'gameplay', type: 'gameplay.layer.resize', payload: {} });
-    }).observe(gameplayLayer);
-}
