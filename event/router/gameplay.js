@@ -29,20 +29,6 @@ const routerGameplay = (() => {
                 workflowGameplayEngine.exitActiveMode();
                 break;
 
-            // Game "Arrow" — bàn phím tròn 8 hướng + nút Enter (event/listener/gameplay.js).
-            case 'gameplay.arrow.direction.press':
-                workflowGameplayArrow.handleDirection(msg.payload.dir);
-                break;
-
-            case 'gameplay.arrow.commit.press':
-                workflowGameplayArrow.handleCommit();
-                break;
-
-            // `#gameplay-layer` đổi kích thước (ResizeObserver, event/listener/gameplay.js) — kể cả lúc chuyển ẩn -> hiện.
-            case 'gameplay.layer.resize':
-                workflowGameplay.handleLayoutResize();
-                break;
-
             case 'gameplay.mediaChanged': {
                 // `gameplayArmedGameId` sống ở appState (session-only, service/state/gameplay-runtime.js). Khai báo đủ 2
                 // trường hợp: có game armed -> mở ĐÚNG game đó (bảng điều phối theo mode, event/workflow/gameplay-engine.js);
