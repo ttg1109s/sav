@@ -40,6 +40,100 @@ const workflowGameplayArrow = {
     _lap: 0,
     _round: null, // { arrows, inputIndex, periodMs, elapsedMs, lastTickAt, progressPercent, isResolved } | null
 
+
+    /** Shared runtime contract: mode-owned Canvas presentation and raw input interpretation. */
+    stop() {
+        this._round = null;
+        this._frameProgress = 0;
+    },
+
+    reset() {
+        this._round = null;
+        this._frameProgress = 0;
+        this._paintIdleStage();
+    },
+
+    resize(context, geometry) {
+        this._layoutGeometry = geometry;
+    },
+
+    update(context, deltaTime) {
+        this.tick(performance.now());
+    },
+
+    render(context) {
+        const ctx = context.ctx;
+        const geometry = context.geometry;
+        if (!ctx || !geometry) return;
+        ctx.clearRect(0, 0, geometry.width, geometry.height);
+        this._renderArrowBoard(ctx, geometry);
+    },
+
+    handleInput(context, rawInput) {
+        if (rawInput.type === 'direction') this.handleDirection(rawInput.dir);
+        if (rawInput.type === 'commit') this.handleCommit();
+    },
+
+    _renderArrowBoard(ctx, geometry) {
+        const w = geometry.width, h = geometry.height;
+        const landscape = w > h;
+        const pad = Math.max(18, Math.min(w, h) * 0.06);
+        const trackY = landscape ? h * 0.22 : h * 0.24;
+        const trackX = pad;
+        const trackWidth = Math.max(1, w - pad * 2);
+        const radius = Math.max(9, Math.min(18, h * 0.025));
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(203,213,225,0.2)';
+        ctx.lineWidth = radius * 0.65;
+        ctx.beginPath(); ctx.moveTo(trackX, trackY); ctx.lineTo(trackX + trackWidth, trackY); ctx.stroke();
+        ctx.strokeStyle = 'rgba(56,189,248,0.72)';
+        ctx.beginPath(); ctx.moveTo(trackX, trackY); ctx.lineTo(trackX + trackWidth * (this._frameProgress || 0) / 100, trackY); ctx.stroke();
+        const targetX = trackX + trackWidth * 0.8;
+        ctx.strokeStyle = 'rgba(250,204,21,0.3)';
+        ctx.lineWidth = radius * 1.9;
+        ctx.beginPath(); ctx.moveTo(targetX - radius * 1.4, trackY); ctx.lineTo(targetX + radius * 1.4, trackY); ctx.stroke();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(trackX + trackWidth * (this._frameProgress || 0) / 100, trackY, radius, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        const arrows = this._round ? this._round.arrows : [];
+        const cellSize = Math.min(50, Math.max(24, (w - pad * 2) / Math.max(1, arrows.length)));
+        const stripWidth = cellSize * arrows.length;
+        const startX = (w - stripWidth) / 2;
+        const stripY = landscape ? h * 0.48 : h * 0.46;
+        arrows.forEach((arrow, index) => {
+            const x = startX + index * cellSize + cellSize / 2;
+            const done = index < this._round.inputIndex;
+            const current = index === this._round.inputIndex;
+            ctx.fillStyle = done ? 'rgba(74,222,128,0.25)' : current ? 'rgba(56,189,248,0.26)' : 'rgba(148,163,184,0.12)';
+            ctx.strokeStyle = arrow.reversed ? '#fb7185' : current ? '#7dd3fc' : '#cbd5e1';
+            ctx.lineWidth = current ? 2.5 : 1;
+            ctx.beginPath(); ctx.arc(x, stripY, cellSize * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.save(); ctx.translate(x, stripY); ctx.rotate(arrow.dir * Math.PI / 4);
+            ctx.fillStyle = arrow.reversed ? '#fb7185' : '#e2e8f0';
+            ctx.beginPath(); ctx.moveTo(0, -cellSize * 0.2); ctx.lineTo(-cellSize * 0.13, cellSize * 0.13); ctx.lineTo(cellSize * 0.13, cellSize * 0.13); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        });
+        const padCenterX = landscape ? w * 0.23 : w * 0.5;
+        const padCenterY = landscape ? h * 0.75 : h * 0.75;
+        const padRadius = Math.max(32, Math.min(82, Math.min(w, h) * 0.13));
+        ctx.strokeStyle = 'rgba(203,213,225,0.25)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(padCenterX, padCenterY, padRadius, 0, Math.PI * 2); ctx.stroke();
+        for (let dir=0; dir<8; dir++) {
+            const angle = -Math.PI / 2 + dir * Math.PI / 4;
+            const x = padCenterX + Math.cos(angle) * padRadius * 0.72;
+            const y = padCenterY + Math.sin(angle) * padRadius * 0.72;
+            ctx.fillStyle = 'rgba(148,163,184,0.18)';
+            ctx.beginPath(); ctx.arc(x, y, padRadius * 0.23, 0, Math.PI * 2); ctx.fill();
+            ctx.save(); ctx.translate(x,y); ctx.rotate(angle + Math.PI/2);
+            ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(0,-padRadius*.13); ctx.lineTo(-padRadius*.1,padRadius*.1); ctx.lineTo(padRadius*.1,padRadius*.1); ctx.closePath();ctx.fill();ctx.restore();
+        }
+        ctx.fillStyle = '#f8fafc'; ctx.font = '700 12px system-ui'; ctx.textAlign='center';
+        ctx.fillText('ENTER', w * 0.79, padCenterY + 4);
+        ctx.restore();
+    },
+
     // ===================== Vòng đời phiên =====================
 
     /** Mở phiên — từ workflowGameplayEngine.startMode('arrow') (game armed + media đổi, hoặc armed lúc đã có media).
@@ -58,10 +152,9 @@ const workflowGameplayArrow = {
 
         setGameplayLayerMode(gameplayLayer, GAMEPLAY_ARROW_MODE_ID); // core-ui (engine-ui.js)
         showGameplayLayer(gameplayLayer); // core-ui (engine-ui.js)
-        setPlayerControlsBlocked(true); // core (player-controls.js)
-        setGameplayPlayerBarHidden(playerContainer, false); // Arrow keeps the bottom player bar visible
         paintArrowTargetZone(gameplayArrowZone, gameplayArrowTarget, computeArrowTargetZoneGeometry(GAMEPLAY_ARROW_CONFIG)); // core (arrow.js) + core
         this._paintIdleStage();
+        workflowGameplayRuntime.activate(GAMEPLAY_ARROW_MODE_ID, this);
 
         this.startCountdown();
     },
@@ -103,8 +196,7 @@ const workflowGameplayArrow = {
         workflowGameplayEngine.rewindActiveMedia(); // event/workflow/gameplay-engine.js
         hideGameplayCountdown(gameplayCountdownScreen); // core-ui
         hideGameplayLayer(gameplayLayer); // core-ui
-        setPlayerControlsBlocked(false); // core (player-controls.js)
-        setGameplayPlayerBarHidden(playerContainer, false); // core-ui
+        workflowGameplayRuntime.deactivate();
         this._paintIdleStage();
 
         eventBus.send({ router: 'playerControls', type: 'playerControls.backToPlaylist.click', payload: {} });
@@ -163,6 +255,7 @@ const workflowGameplayArrow = {
         round.elapsedMs = step.elapsedMs;
         round.lastTickAt = now;
         round.progressPercent = step.progressPercent;
+        this._frameProgress = step.progressPercent;
         paintArrowCursor(gameplayArrowCursorRail, gameplayArrowTrackFill, step.progressPercent); // core (arrow.js)
 
         if (step.hasWrapped) this._finishRound(now); // bước tuỳ chọn — chạm 100%
