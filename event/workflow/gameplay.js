@@ -425,6 +425,6 @@ const workflowGameplay = {
         appState.set('gameplayRefreshPending', false, { skipCheck: true });
         console.log(`writer: "workflowGameplay._resetSessionCounters", page: "gameplayRefreshPending", content: "false"`);
 
-        clearGameplayCanvas(gameplayCanvas); // core/gameplay/circle-mode-ui.js
+        workflowGameplayRuntime.reset();
     },
 };
