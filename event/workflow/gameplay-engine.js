@@ -262,11 +262,8 @@ const workflowGameplayEngine = {
     },
 
     /** Mỗi frame từ event/workflow/audio-analysis.js::_tick() (hot path — object map + guard). Chưa từng vào Game -> bỏ qua. */
-    tickActiveMode(nowPerf) {
-        const tickFn = GAMEPLAY_TICK_BY_MODE[appState.get('gameplayMode')];
-        if (!tickFn) return;
-        tickFn(nowPerf);
-    },
+    /** Shared runtime owns the only gameplay update/render loop. */
+    tickActiveMode() {},
 
     /** Đếm ngược GAMEPLAY_COUNTDOWN_SECONDS giây (taskManager 'timeout', 1 nhịp/giây) rồi gọi `onComplete()`. */
     /** Media đang dùng về đầu (bắt đầu ván / Chơi lại / thoát) — xem GAMEPLAY_REWIND_BY_GATE. */
