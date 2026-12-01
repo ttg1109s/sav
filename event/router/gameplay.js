@@ -16,10 +16,6 @@ const routerGameplay = (() => {
     function handle(msg) {
         switch (msg.type) {
 
-            case 'gameplay.tap.press':
-                workflowGameplay.handleTap(msg.payload.x, msg.payload.y);
-                break;
-
             case 'gameplay.rawInput':
                 workflowGameplayEngine.forwardRawInput(msg.payload);
                 break;
