@@ -5,8 +5,8 @@ Rule 3b (core chỉ được gọi hàm GHI; hàm ĐỌC thuộc Workflow).
 
 - Tên DB: `musicPlayerDB`, `DB_VERSION = 6`. Thư viện: `idb-keyval` (CDN) qua accessor dùng chung 1 connection
   (`makeStoreAccessor()` / `makeMultiStoreAccessor()` — tự mở lại connection + thử lại 1 lần khi connection chết).
-- Nâng từ v1–v5 lên v6: **không chuyển dữ liệu** — xoá store media cũ (`songs`/`videos`/`images` bản cũ) và 2 khoá thống kê
-  cũ trong `meta` (`songStats`, `gameScores`); người dùng nạp lại thư viện. Các store khác giữ nguyên.
+- Không có migration tự động. Chỉ hỗ trợ schema v6 hiện tại; database phiên bản thấp hơn bị từ chối khi mở.
+  Muốn dùng bản hiện tại với database cũ, người dùng phải tự xoá dữ liệu trang SAV rồi tải lại ứng dụng; thao tác này làm mất dữ liệu cục bộ.
 
 ## 1. Store
 
