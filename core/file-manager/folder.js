@@ -1,7 +1,7 @@
 /**
  * core/file-manager/folder.js — nghiệp vụ Folder (Song/Video/Photo).
  *
- * Core chỉ gọi DB mutation API (atomic folder/media APIs, migration writes) hoặc TÍNH THUẦN trên dữ
+ * Core chỉ gọi DB mutation API (atomic folder/media APIs) hoặc TÍNH THUẦN trên dữ
  * liệu nhận qua tham số. Mọi việc ĐỌC DB (folder record, folder_song, meta, meta media) do Workflow
  * `workflowFolder` (event/workflow/folder.js) làm rồi truyền vào (Rule 3b).
  *
@@ -17,7 +17,7 @@
  *                 (không splice, giữ nguyên vị trí).
  *   meta media  : meta.folder = { [folderId]: position } — vị trí của item trong folder_song.list.
  *   meta.folderIndex      : { song: [], video: [], photo: [] } — folderId gom sẵn theo type, duy trì
- *                           bởi createFolder()/deleteFolder(); build 1 lần lúc boot (workflowFolder.migrateOnBoot()).
+ *                           bởi createFolder()/deleteFolder().
  *   meta.deletedFolderIds : id đã từng bị xoá — không bao giờ cấp lại (xem computeUniqueFolderId()).
  *
  * NẠP SAU: service/db.js, lang (t/tFormat).
@@ -83,19 +83,6 @@ function pickNonEmptyFolders(folders, folderMaps) {
 /** Pure — tổng dung lượng Blob chính của các record (record null / thiếu blob tính 0). */
 function sumFolderRecordBytes(records) {
     return records.reduce((sum, record) => sum + (record && record.blob ? record.blob.size : 0), 0);
-}
-
-/** Pure — build `meta.folderIndex` từ toàn bộ record `folders` (folder chưa có type xếp vào 'song', bỏ id lặp). */
-function buildFolderIndexFromRecords(records) {
-    const folderIndex = { song: [], video: [], photo: [] };
-    const seenIds = new Set();
-    for (const record of records) {
-        const type = record.type || 'song';
-        if (seenIds.has(`${type}:${record.id}`)) continue; // guard: id lặp
-        seenIds.add(`${type}:${record.id}`);
-        folderIndex[type] = [...(folderIndex[type] || []), record.id];
-    }
-    return folderIndex;
 }
 
 /** Pure — key đang thật sự trong folder (bỏ tombstone null). */
