@@ -1,12 +1,10 @@
-# IndexedDB — schema và API (DB v6)
+# IndexedDB — schema và API
 
 Tài liệu thường trực của tầng dữ liệu `service/db.js`. Đọc cùng [core-function-conventions.md](./core-function-conventions.md)
 Rule 3b (core chỉ được gọi hàm GHI; hàm ĐỌC thuộc Workflow).
 
-- Tên DB: `musicPlayerDB`, `DB_VERSION = 6`. Thư viện: `idb-keyval` (CDN) qua accessor dùng chung 1 connection
+- Tên DB: `musicPlayerDB`, `DB_VERSION = 1`. Thư viện: `idb-keyval` (CDN) qua accessor dùng chung 1 connection
   (`makeStoreAccessor()` / `makeMultiStoreAccessor()` — tự mở lại connection + thử lại 1 lần khi connection chết).
-- Không có migration tự động. Chỉ hỗ trợ schema v6 hiện tại; database phiên bản thấp hơn bị từ chối khi mở.
-  Muốn dùng bản hiện tại với database cũ, người dùng phải tự xoá dữ liệu trang SAV rồi tải lại ứng dụng; thao tác này làm mất dữ liệu cục bộ.
 
 ## 1. Store
 
