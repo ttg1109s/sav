@@ -584,7 +584,8 @@ const workflowSubtitleEditor = {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; a.download = `${appState.get('_record').tag?.title || appState.get('_songKey')}.srt`; a.click();
-        URL.revokeObjectURL(url);
+        // Trình duyệt có thể chỉ đọc Blob URL sau khi handler click kết thúc; revoke đồng bộ có thể làm hỏng tải.
+        taskManager.once(() => URL.revokeObjectURL(url), 1000);
     },
 
     // ============================== Toolbar: vùng chọn ==============================
@@ -1645,7 +1646,8 @@ const workflowSubtitleEditor = {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; a.download = fileName; a.click();
-        URL.revokeObjectURL(url);
+        // Giữ URL đủ lâu để trình duyệt bắt đầu đọc Blob trước khi thu hồi.
+        taskManager.once(() => URL.revokeObjectURL(url), 1000);
     },
 
     /** "Chèn" — thêm đoạn vừa cắt vào thư viện như 1 bài hát mới, tách biệt khỏi bài gốc (record
