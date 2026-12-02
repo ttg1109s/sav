@@ -278,8 +278,7 @@ function sanitizeMotionPreset(raw, blank) {
     const blankRb = blank.reactBeatAudio;
     const rb = isObject(src.reactBeatAudio) ? src.reactBeatAudio : null;
     const rbPart = (key) => (rb && isObject(rb[key]) ? rb[key] : {});
-    const legacyPan = rb && isObject(rb.pan) ? rb.pan : {}; // dữ liệu trước khi tách Pan X/Y
-    const panX = rb && isObject(rb.panX) ? rb.panX : legacyPan;
+    const panX = rbPart('panX');
     const [zoom, panY, rotate] = [rbPart('zoom'), rbPart('panY'), rbPart('rotate')];
     const reactBeatAudio = rb ? {
         enabled: pickBool(rb.enabled, blankRb.enabled),
@@ -334,24 +333,6 @@ function sanitizeMotionPreset(raw, blank) {
         pointMoveEndForceBaseline,
         reactBeatAudio,
     };
-}
-
-/** Bản cũ (trước khi Motion tách khỏi VBG) lưu cấu hình ngay trong `meta.visualBgConfig.motion` và chưa có `motionPresetId`.
- * @param {*} visualBgRaw - `meta.visualBgConfig` thô @returns {boolean} */
-function shouldMigrateLegacyVisualBgMotion(visualBgRaw) {
-    return !!visualBgRaw && typeof visualBgRaw === 'object' && !!visualBgRaw.motion && typeof visualBgRaw.motion === 'object'
-        && !('motionPresetId' in visualBgRaw);
-}
-
-/** Dữ liệu thô để sanitize thành preset từ `motion` cũ — bản cũ luôn bật Transition. @param {object} legacyMotion @param {string} name */
-function buildLegacyMotionPresetRaw(legacyMotion, name) {
-    return { ...legacyMotion, name, transitionEnabled: true };
-}
-
-/** `meta.visualBgConfig` sau di trú: bỏ `motion`, gắn `motionPresetId`. @param {object} visualBgRaw @param {string} presetId */
-function buildMigratedVisualBgMeta(visualBgRaw, presetId) {
-    const { motion, ...rest } = visualBgRaw;
-    return { ...rest, motionPresetId: presetId };
 }
 
 // ===================== Transition =====================
