@@ -45,6 +45,7 @@ const workflowGameplayArrow = {
     _feedbackColor: '#f8fafc',
     _feedbackUntil: 0,
     _pressedDirection: null,
+    _pressedKeyCode: null,
 
 
     /** Shared runtime contract: mode-owned Canvas presentation and raw input interpretation. */
@@ -55,6 +56,7 @@ const workflowGameplayArrow = {
         this._feedbackText = '';
         this._feedbackUntil = 0;
         this._pressedDirection = null;
+        this._pressedKeyCode = null;
         gameplayRawInputSurface.classList.add('hidden');
     },
 
@@ -95,7 +97,18 @@ const workflowGameplayArrow = {
 
     handleInput(context, rawInput) {
         if (rawInput.type === 'pointerdown') this._handlePointerInput(rawInput);
-        if (rawInput.type === 'pointerup' || rawInput.type === 'pointercancel') this._pressedDirection = null;
+        if (rawInput.type === 'pointerup' || rawInput.type === 'pointercancel') {
+            this._pressedDirection = null;
+            this._pressedKeyCode = null;
+        }
+        if (rawInput.type === 'keyup' && this._pressedKeyCode === rawInput.code) {
+            this._pressedDirection = null;
+            this._pressedKeyCode = null;
+        }
+        if (rawInput.type === 'blur') {
+            this._pressedDirection = null;
+            this._pressedKeyCode = null;
+        }
         if (rawInput.type === 'keydown') this._handleKeyboardInput(rawInput);
     },
 
@@ -119,6 +132,7 @@ const workflowGameplayArrow = {
         if (distance <= radius * 1.28 && distance >= radius * 0.42) {
             const angle = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
             const direction = Math.round(angle / (Math.PI / 4)) % 8;
+            this._pressedKeyCode = null;
             this._pressedDirection = direction;
             this.handleDirection(direction);
             return;
@@ -138,6 +152,7 @@ const workflowGameplayArrow = {
         };
         const direction = directionByCode[rawInput.code];
         if (direction !== undefined) {
+            this._pressedKeyCode = rawInput.code;
             this._pressedDirection = direction;
             this.handleDirection(direction);
         }
@@ -466,5 +481,6 @@ const workflowGameplayArrow = {
         this._feedbackText = '';
         this._feedbackUntil = 0;
         this._pressedDirection = null;
+        this._pressedKeyCode = null;
     },
 };
