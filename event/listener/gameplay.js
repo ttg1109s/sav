@@ -92,4 +92,16 @@ if (gameplayRawInputSurface) {
             },
         });
     });
+    gameplayRawInputSurface.addEventListener('keyup', (event) => {
+        eventBus.send({
+            router: 'gameplay',
+            type: 'gameplay.rawInput',
+            payload: { type: 'keyup', key: event.key, code: event.code },
+        });
+    });
 }
+
+// A keyup may be lost when the browser window loses focus (app switch / tab switch).
+window.addEventListener('blur', () => {
+    eventBus.send({ router: 'gameplay', type: 'gameplay.rawInput', payload: { type: 'blur' } });
+});
