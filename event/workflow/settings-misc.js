@@ -5,7 +5,7 @@
 /** MỌI key meta (IndexedDB) chứa CÀI ĐẶT, bị xoá hẳn ở Restore default settings
  * (confirmRestoreDefaults()). Thêm 1 domain cài đặt mới có persist qua meta -> PHẢI thêm key vào đây.
  * CỐ Ý KHÔNG có: folderIndex/deletedFolderIds (thư viện), songStats/totalListenSeconds (thống kê),
- * *Migrated (cờ migrate 1 lần), clearingInProgress (cờ tác vụ). */
+ * clearingInProgress (cờ tác vụ). */
 const RESTORE_DEFAULTS_META_KEYS = [
     'configBackup', // bản backup vizConfig — PHẢI xoá, không workflowConfig.loadOnBoot() sẽ phục hồi lại cấu hình cũ từ đây
     'visualBgConfig',
@@ -140,7 +140,7 @@ const workflowSettingsMisc = {
      *   2. 4 cờ cài đặt của MỌI folder (Exclude / Read-only / Áp dụng filter / Filter riêng) về mặc định —
      *      resetFolderRecordSettings() (core/file-manager/folder.js).
      * KHÔNG đụng (DỮ LIỆU, không phải cài đặt): media đã upload (Song/Video/Photo), thư mục + tên + nội
-     * dung, thống kê nghe (songStats/totalListenSeconds), gói ngôn ngữ đã tải lên, cờ migrate 1 lần, trạng
+     * dung, thống kê nghe (songStats/totalListenSeconds), gói ngôn ngữ đã tải lên, trạng
      * thái tạm (resume/subtitle đang sửa).
      * Thứ tự: reset RAM viz/visualBg TRƯỚC (lỡ có workflowConfig.save() nào chạy chen giữa lúc await thì nó ghi
      * lại MẶC ĐỊNH chứ không phải cấu hình cũ) + huỷ lượt backup vizConfig đang hẹn giờ, rồi mới xoá. Đợi
