@@ -11,9 +11,7 @@
                 // từ 1 giá trị phẳng (chỉ 1 folder áp dụng được tại 1 thời điểm, mất dấu khi đổi
                 // Nguồn) sang object theo TỪNG Nguồn — mỗi field null/undefined = Nguồn đó đang
                 // "Tất cả bài"; có giá trị = đang scoping theo đúng folderId (CÙNG type) của Nguồn
-                // đó. Đổi source không còn xoá mất lựa chọn Scope của Nguồn kia. Dữ liệu cũ (lưu
-                // dạng string phẳng qua meta) tự migrate 1 lần lúc boot, xem
-                // event/workflow/folder.js::migrateOnBoot().
+                // đó. Đổi source không còn xoá mất lựa chọn Scope của Nguồn kia.
                 activePlayListFolder: 'object', // {song: string|null, video: string|null, photo: string|null}
                 // `isReadOnly` của folder đang Scope ở Nguồn đang hiển thị — field PHẲNG để Block gate
                 // (event/block.js) chặn upload. Ghi bởi playlist-scope.js::applyFolderScope()/applyAllSongsScope()
