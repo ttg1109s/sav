@@ -4,8 +4,8 @@
  * Các accessor cung cấp giao diện Promise thống nhất cho các Workflow và Core.
  */
         const DB_NAME = 'musicPlayerDB';
-        // Schema hiện tại. Database có version cũ hơn bị từ chối; không chuyển đổi dữ liệu.
-        const DB_VERSION = 6;
+        // Schema IndexedDB đầu tiên và duy nhất của ứng dụng.
+        const DB_VERSION = 1;
 
         /**
          * MỚI (06/10/2026, plan-media-db-split.md mục 2.1) — 3 store cho MỖI loại media, cùng 1 key media (chuỗi
@@ -61,14 +61,8 @@
         function openDatabase() {
             return new Promise((resolve, reject) => {
                 const request = indexedDB.open(DB_NAME, DB_VERSION);
-                request.onupgradeneeded = (event) => {
+                request.onupgradeneeded = () => {
                     const db = request.result;
-                    // Chỉ hỗ trợ schema DB hiện tại. Không tự chuyển đổi database phiên bản cũ.
-                    if (event.oldVersion > 0 && event.oldVersion < DB_VERSION) {
-                        request.transaction.abort();
-                        reject(new Error(`[db] Database schema v${event.oldVersion} không còn được hỗ trợ. Hãy xoá dữ liệu trang SAV rồi tải lại ứng dụng.`));
-                        return;
-                    }
                     // 9 store media (3 store/loại) — idempotent, cùng khuôn các store khác bên dưới.
                     Object.values(MEDIA_STORES_BY_TYPE).forEach((names) => {
                         Object.values(names)
@@ -98,7 +92,7 @@
                     resolve(db);
                 };
                 request.onerror = () => reject(request.error);
-                request.onblocked = () => console.warn('[db] Mở IndexedDB bị "blocked" — có tab/cửa sổ khác đang giữ kết nối DB phiên bản cũ. Đóng các tab khác của trang này rồi tải lại.');
+                request.onblocked = () => console.warn('[db] Mở IndexedDB bị "blocked" — có tab/cửa sổ khác đang giữ kết nối. Đóng các tab khác của trang này rồi tải lại.');
             });
         }
 
@@ -156,12 +150,10 @@
         const songsStore = makeStoreAccessor('songs');
         const metaStore = makeStoreAccessor('meta');
         const languagesStore = makeStoreAccessor('languages');
-        // ver 12 "Multi Media" — accessor cho 5 store mới (xem comment ở DB_VERSION).
+        // Accessor cho các store media và Folder.
         const foldersStore = makeStoreAccessor('folders');
         const folderSongStore = makeStoreAccessor('folder_song');
         const imagesStore = makeStoreAccessor('images');
-        // XOÁ (loại bỏ Album khỏi Photo Panel) — ngừng khai báo accessor 'albums' cho lần cài đặt
-        // mới (store cũ, nếu có, vẫn còn "mồ côi" trong IndexedDB — xem comment ở DB_VERSION).
         const videosStore = makeStoreAccessor('videos'); // MỚI (21/07/2026, module Video)
 
         /** CRUD cho store 'languages' — dùng bởi lang.js (saveLanguagePack/applySavedLanguage/
@@ -172,7 +164,7 @@
         function deleteLanguagePack(code) { return idbKeyval.del(code, languagesStore); }
         function getAllLanguageCodes() { return idbKeyval.keys(languagesStore); }
 
-        /** CRUD thô cho 5 store mới ver 12 "Multi Media" (plan-v12-multimedia.md) — chỉ đọc/ghi
+        /** CRUD thô cho các store Folder — chỉ đọc/ghi
          * NGUYÊN VẸN theo key, KHÔNG chứa nghiệp vụ (tạo id, cascade tombstone folder, validate
          * upload...) — nghiệp vụ đó thuộc core function riêng ở bước sau (mục 5 bước 2 trở đi
          * của plan), đúng Rule 1 core-function-conventions.md (đơn tuyến, không gộp nghiệp vụ vào
