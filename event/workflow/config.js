@@ -87,12 +87,11 @@ const workflowConfig = {
         APP_BG_MEDIA_BOOT_BY_CASE[classifyAppBgMediaBoot(cfg, !!media)](media); // core/config.js
     },
 
-    /** Bước đầu của boot (event/workflow/app-boot.js): nạp + di trú cấu hình đã lưu, resolve nền media, áp UI phụ thuộc. */
+    /** Bước đầu của boot (event/workflow/app-boot.js): nạp cấu hình đã lưu, resolve nền media, áp UI phụ thuộc. */
     async loadOnBoot() {
-        const stored = localStorage.getItem(VIZ_CONFIG_STORAGE_KEY) || localStorage.getItem(VIZ_CONFIG_LEGACY_STORAGE_KEY);
+        const stored = localStorage.getItem(VIZ_CONFIG_STORAGE_KEY);
         const raw = await CONFIG_BOOT_SOURCE_BY_FOUND[!!stored](stored);
         appConfigViz.setAll(mergeSavedVizConfig(appConfigViz.getAll(), parseSavedVizConfig(raw))); // core/config.js
-        appConfigViz.mutateAll(migrateVizConfig); // core/config.js
         appConfigViz.mutateAll((cfg) => {
             cfg.autoSwitchVisualGroupList = normalizeAutoSwitchGroupList(cfg.autoSwitchVisualGroupList, EFFECT_GROUPS); // core/auto-switch-visual.js
             cfg.autoSwitchVisualStyleList = normalizeAutoSwitchStyleList(cfg.autoSwitchVisualStyleList, MODES);
