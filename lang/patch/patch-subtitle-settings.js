@@ -251,7 +251,6 @@ const LANG_PATCH_SUBTITLE_SETTINGS = {
     // -> thẳng danh sách preset (Quản lý); nơi tiêu thụ mở CÙNG danh sách ở chế độ Chọn (picker, 24/09/2026).
     'motionPresetsDrawer.list.title': 'Motion',
     'motionPresetsDrawer.defaultName': 'Motion {n}',
-    'motionPresetsDrawer.migratedName': 'Default',
     'motionPresetsDrawer.list.add.label': 'Add new configuration',
     // XOÁ (07/10/2026) — 'motionPresetsDrawer.list.addRandom.label' / 'motionPresetsDrawer.randomName' (nút random cả preset đã bỏ).
     'motionPresetsDrawer.randomValues.title': 'Randomize values', // MỚI 07/10/2026 — nút xúc xắc nhóm React Beat / Point Move
@@ -352,13 +351,10 @@ const LANG_PATCH_SUBTITLE_SETTINGS = {
     'settingsPlaylistBg.viewMode.grid': 'Grid',
     // Playlist browsing dimension: media kind remains Song / Video / Photo.
     'settingsPlaylistBg.mediaType.label': 'Media Type',
-    // Keep the legacy key for compatibility with any existing references.
-    'settingsPlaylistBg.mediaSource.label': 'Media Type',
     // Provider dimension is intentionally informational until another provider is implemented.
     'settingsPlaylistBg.mediaSource.providerLabel': 'Media Source',
     'settingsPlaylistBg.mediaSource.local': 'Local',
     'settingsPlaylistBg.mediaSource.drive': 'Google Drive',
-    'settingsPlaylistBg.drive.clientIdLabel': 'Google OAuth Web Client ID', // Legacy key retained for translation compatibility.
     'settingsPlaylistBg.drive.notConfigured': 'OAuth is not configured in this SAV build',
     'settingsPlaylistBg.drive.statusLabel': 'Drive status',
     'settingsPlaylistBg.drive.connect': 'Connect',
