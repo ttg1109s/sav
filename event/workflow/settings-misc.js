@@ -18,8 +18,8 @@ const RESTORE_DEFAULTS_META_KEYS = [
     'activePlayListFolder', // thư mục đang áp cho từng Nguồn -> về "Tất cả"
 ];
 
-/** MỌI key localStorage chứa CÀI ĐẶT (cùng lý do trên). V20 = key cũ workflowConfig.loadOnBoot() còn đọc fallback. */
-const RESTORE_DEFAULTS_LOCAL_STORAGE_KEYS = ['visualMasterConfigV21', 'visualMasterConfigV20', 'uiThemeName', 'uiThemeBoot'];
+/** MỌI key localStorage chứa CÀI ĐẶT (cùng lý do trên). */
+const RESTORE_DEFAULTS_LOCAL_STORAGE_KEYS = ['visualMasterConfigV21', 'uiThemeName', 'uiThemeBoot'];
 
 const workflowSettingsMisc = {
 
