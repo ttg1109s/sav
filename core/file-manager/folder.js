@@ -27,7 +27,7 @@ const FOLDER_INDEX_EMPTY = Object.freeze({ song: [], video: [], photo: [] });
 
 // ============================== Tính thuần ==============================
 
-/** Pure — id folder của ĐÚNG 1 type (`folderIndex` vắng/thiếu nhóm -> []). Type null (folder cũ) -> []. */
+/** Pure — id folder của ĐÚNG 1 type (`folderIndex` vắng/thiếu nhóm -> []). */
 function pickFolderIndexIdsOfType(folderIndex, type) {
     return ((folderIndex || FOLDER_INDEX_EMPTY)[type]) || [];
 }
