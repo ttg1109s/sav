@@ -54,17 +54,3 @@ async function cleanupOrphanedFolderSongMaps(liveFolderIds, mapKeys) {
 function sumCleanupCounts(counts) {
     return counts.reduce((sum, n) => sum + n, 0);
 }
-
-/**
- * Xoá 4 khoá `meta` mồ côi của cơ chế nền cũ (đã ngừng ghi): `videoBg`, `visualBgImage` (bản sao Blob — có thể hàng trăm
- * MB), `activeBackgroundAlbum`, `slideshowConfig`. Gọi lúc boot (event/workflow/app-boot.js); chạy lại không sao.
- * @returns {Promise<void>}
- */
-async function purgeVisualBgLegacyMeta() {
-    await Promise.all([
-        delMeta('videoBg'),
-        delMeta('visualBgImage'),
-        delMeta('activeBackgroundAlbum'),
-        delMeta('slideshowConfig'),
-    ]); // service/db.js
-}
