@@ -122,11 +122,6 @@
             video: ['thumbBlob', 'thumbFullBlob'],
             photo: ['thumbBlob'],
         };
-        /** Store media của bản DB v1-v5 (Blob nằm chung record) — xoá khi nâng lên v6. */
-        const LEGACY_MEDIA_STORES = ['songs', 'videos', 'images'];
-        /** Key thống kê cũ trong store `meta` — xoá khi nâng lên v6 (thống kê giờ nằm trong meta từng media). */
-        const LEGACY_META_KEYS = ['songStats', 'gameScores'];
-
         // FIX (11/07/2026, phát hiện qua bảng debug log MỚI trên subtitle-editor.html — xem
         // ReferenceError "Can't find variable: appState" + "Cannot access 'songsStore' before
         // initialization") — NGUYÊN NHÂN GỐC của toàn bộ vụ "subtitle editor không nạp được blob"
@@ -163,17 +158,11 @@
                 const request = indexedDB.open(DB_NAME, DB_VERSION);
                 request.onupgradeneeded = (event) => {
                     const db = request.result;
-                    // MỚI (06/10/2026, plan-media-db-split.md mục 4) — DB cũ (v1-v5) lên v6: xoá thẳng store media cũ + key
-                    // thống kê cũ, KHÔNG chuyển dữ liệu (Giang chốt). DB mới tạo (oldVersion 0) bỏ qua bước này.
-                    if (event.oldVersion > 0 && event.oldVersion < 6) {
-                        LEGACY_MEDIA_STORES
-                            .filter((name) => db.objectStoreNames.contains(name))
-                            .forEach((name) => db.deleteObjectStore(name));
-                        if (db.objectStoreNames.contains('meta')) {
-                            const legacyMeta = request.transaction.objectStore('meta');
-                            LEGACY_META_KEYS.forEach((metaKey) => legacyMeta.delete(metaKey));
-                        }
-                        console.warn(`[db] Nâng DB v${event.oldVersion} -> v6: đã xoá thư viện media cũ (không chuyển dữ liệu — plan-media-db-split.md mục 4).`);
+                    // Chỉ hỗ trợ schema DB hiện tại. Không tự chuyển đổi database phiên bản cũ.
+                    if (event.oldVersion > 0 && event.oldVersion < DB_VERSION) {
+                        request.transaction.abort();
+                        reject(new Error(`[db] Database schema v${event.oldVersion} không còn được hỗ trợ. Hãy xoá dữ liệu trang SAV rồi tải lại ứng dụng.`));
+                        return;
                     }
                     // 9 store media (3 store/loại) — idempotent, cùng khuôn các store khác bên dưới.
                     Object.values(MEDIA_STORES_BY_TYPE).forEach((names) => {
@@ -970,7 +959,7 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
 
         /** Xoá hẳn 1 media khỏi cả 3 store trong 1 transaction. */
         
-        /** Atomic media deletion APIs (legacy direct delete retained for compatibility). */
+        /** Atomic media deletion API cho schema hiện tại. */
         function deleteMediaRecord(type, key) {
             const names = MEDIA_STORES_BY_TYPE[type];
             return _mediaTxByType[type]('readwrite', (tx) => {
