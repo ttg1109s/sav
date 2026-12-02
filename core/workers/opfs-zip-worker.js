@@ -129,8 +129,16 @@ function makeSyncHandleWritable() {
     return new WritableStream({
         write(chunk) {
             const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
-            accessHandle.write(bytes, { at: writeOffset });
-            writeOffset += bytes.byteLength;
+            // write() trả số byte thực ghi; lặp đến khi ghi đủ để không tạo ZIP bị cụt nếu có partial write.
+            let offset = 0;
+            while (offset < bytes.byteLength) {
+                const written = accessHandle.write(bytes.subarray(offset), { at: writeOffset });
+                if (!Number.isInteger(written) || written <= 0) {
+                    throw new Error(`OPFS ghi ZIP không tiến triển (đã ghi ${offset}/${bytes.byteLength} byte của chunk)`);
+                }
+                offset += written;
+                writeOffset += written;
+            }
         },
         close() {
             accessHandle.flush();
