@@ -22,6 +22,25 @@ const APP_BG_MEDIA_RECORD_READER_BY_KIND = {
     video: (key) => getVideoRecord(key),
 };
 
+/** Blob cần tạo URL theo loại nền media của App. Tách khỏi core/config.js vì chỉ Workflow config dùng. */
+const APP_BG_MEDIA_BLOBS_BY_KIND = {
+    photo: (record) => ({ image: record.blob, video: null, thumb: null }),
+    video: (record) => ({ image: null, video: record.blob, thumb: record.thumbFullBlob || record.thumbBlob || null }),
+};
+
+/** Lấy các Blob nền từ record thư viện; record mất hoặc thiếu Blob chính -> không resolve được. */
+function pickAppBgMediaBlobs(kind, record) {
+    if (!record || !record.blob) return null;
+    const pick = APP_BG_MEDIA_BLOBS_BY_KIND[kind];
+    return pick ? pick(record) : null;
+}
+
+/** Phân loại trạng thái nền media khi boot. */
+function classifyAppBgMediaBoot(cfg, hasMedia) {
+    if (hasMedia) return 'found';
+    return cfg.bgMediaKey || cfg.themeMode === 'background' ? 'broken' : 'none';
+}
+
 /** Nền media lúc boot (classifyAppBgMediaBoot()): resolve được -> gán 3 URL runtime; hỏng -> gỡ tham chiếu + fallback kiểu
  * nền; không dùng -> giữ nguyên (3 URL vừa reset). */
 const APP_BG_MEDIA_BOOT_BY_CASE = {
