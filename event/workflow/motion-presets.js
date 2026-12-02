@@ -79,14 +79,11 @@ const workflowMotionPresets = {
     _dragPreviewPointMoveId: null, // point move ĐANG kéo trên thanh Timing — null nếu không kéo
     _dragPreviewTimingX: 0,
 
-    /** Gọi từ event/workflow/app-boot.js — đọc + làm sạch `meta.motionPresets`; di trú cấu hình Motion cũ trong
-     * `meta.visualBgConfig.motion` thành preset (1 lần); dọn key `motionApply` còn sót của bản cũ. */
+    /** Gọi từ event/workflow/app-boot.js — nạp danh sách preset Motion theo schema hiện tại. */
     async loadPresetsOnBoot() {
-        const [raw, visualBgRaw] = await Promise.all([getMeta('motionPresets'), getMeta('visualBgConfig')]); // service/db.js
-        const presets = await this._migrateLegacyVisualBgMotion(this._sanitizePresetList(raw), visualBgRaw);
+        const presets = this._sanitizePresetList(await getMeta('motionPresets')); // service/db.js
         appState.set('motionPresets', presets);
         await setMeta('motionPresets', presets); // service/db.js
-        await delMeta('motionApply');
         console.log(`writer: "workflowMotionPresets.loadPresetsOnBoot", page: "motionPresets", content: "${presets.length} preset"`);
     },
 
@@ -94,16 +91,6 @@ const workflowMotionPresets = {
     _sanitizePresetList(raw) {
         if (!Array.isArray(raw)) return [];
         return raw.map((p) => sanitizeMotionPreset(p, this._newBlankPreset(MOTION_PRESET_FALLBACK_NAME))); // core/motion-presets.js
-    },
-
-    /** Bản cũ (trước khi Motion tách khỏi Visual Background) — dựng preset từ `visualBgRaw.motion`, gắn `motionPresetId`,
-     * bỏ field cũ. Ghi thẳng `meta.visualBgConfig` (domain VBG chưa nạp lúc này). @returns {Promise<object[]>} */
-    async _migrateLegacyVisualBgMotion(presets, visualBgRaw) {
-        if (!shouldMigrateLegacyVisualBgMotion(visualBgRaw)) return presets; // core/motion-presets.js
-        const migrated = sanitizeMotionPreset(buildLegacyMotionPresetRaw(visualBgRaw.motion, t('motionPresetsDrawer.migratedName')), this._newBlankPreset(MOTION_PRESET_FALLBACK_NAME));
-        await setMeta('visualBgConfig', buildMigratedVisualBgMeta(visualBgRaw, migrated.id)); // service/db.js
-        console.log(`writer: "workflowMotionPresets.loadPresetsOnBoot", page: "motionPresets", content: "migrated legacy motion -> preset ${migrated.id}, gán motionPresetId"`);
-        return appendMotionPreset(presets, migrated);
     },
 
     /** Point move trắng với id mới. */
