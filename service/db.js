@@ -4,8 +4,8 @@
  * Các accessor cung cấp giao diện Promise thống nhất cho các Workflow và Core.
  */
         const DB_NAME = 'musicPlayerDB';
-        // Schema IndexedDB đầu tiên và duy nhất của ứng dụng.
-        const DB_VERSION = 1;
+        // Schema hiện tại được xem là schema gốc của ứng dụng.
+        const DB_VERSION = 6;
 
         /**
          * MỚI (06/10/2026, plan-media-db-split.md mục 2.1) — 3 store cho MỖI loại media, cùng 1 key media (chuỗi
