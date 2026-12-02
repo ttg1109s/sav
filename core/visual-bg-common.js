@@ -104,9 +104,9 @@ function sanitizeVisualBgConfig(saved, current) {
     };
 }
 
-/** Toggle tổng (`enabled`) có bật không — field thiếu (config cũ) coi như bật. @param {object} cfg @returns {boolean} */
+/** Toggle tổng `enabled` theo schema hiện tại. @param {object} cfg @returns {boolean} */
 function isVisualBgMediaEnabled(cfg) {
-    return cfg.enabled !== false;
+    return cfg.enabled === true;
 }
 
 /** "Song đang chạy" theo góc nhìn VBG: Song phát thật VÀ app không ở chế độ nền.
