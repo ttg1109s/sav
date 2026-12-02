@@ -33,8 +33,7 @@ const workflowAppBoot = {
         workflowUiTheme.loadPersistedUiThemeOnBoot(); // event/workflow/ui-theme.js
         // Tô nút nav tab Media ngay khung hình đầu (sau dòng nạp theme ở trên).
         workflowAppPanelNav.paintActiveTab('media'); // event/workflow/app-panel-nav.js
-        // PHẢI chạy trước `workflowVisualBg.loadPersistedSettingsOnBoot()`: migrate cấu hình Motion cũ (nhúng trong
-        // `meta.visualBgConfig.slideshow`) thành preset đầu tiên và ghi `motionPresetId` vào `meta.visualBgConfig`.
+        // Nạp danh sách Motion theo schema hiện tại trước khi các nơi tiêu thụ mở picker.
         window.__appBootStage = 'boot-motion-presets';
         await workflowMotionPresets.loadPresetsOnBoot(); // event/workflow/motion-presets.js
         // Player display (Resolution + Motion lúc phát Video/Photo) — domain độc lập.
@@ -50,19 +49,12 @@ const workflowAppBoot = {
         // Không await: nền (kể cả video) áp ngầm, Playlist không phải chờ nền nạp xong.
         workflowVisualBg.loadPersistedSettingsOnBoot(); // event/workflow/visual-bg-common.js
 
-        // Dọn 4 khoá meta mồ côi của cơ chế nền cũ (có bản sao Blob ảnh/video lớn). Không chặn boot.
-        purgeVisualBgLegacyMeta(); // core/file-manager/cleanup.js
         // Dọn thư mục zip tạm OPFS còn sót từ phiên trước (đóng app giữa lúc nén / lúc modal tải còn mở). Không chặn boot.
         workflowStreamingZip.sweepTemp(); // event/workflow/streaming-zip.js
         // Nhận diện thiết bị (lưu deviceInfo + 1 dòng log) và xin lưu trữ bền — ngầm, không chặn boot.
         workflowDeviceInfo.detectOnBoot(); // event/workflow/device-info.js
         workflowFileManagerStorage.requestPersistOnBoot(); // event/workflow/file-manager-storage.js
-        // AWAIT: `workflowFolder.list()` giả định `meta.folderIndex` đã đúng — migrate xong TRƯỚC khi người dùng mở được
-        // Folder Browser/Add to Folder; `activePlayListFolder` dạng cũ (string phẳng) -> {song,video,photo} TRƯỚC mọi chỗ
-        // đọc field này ngay dưới.
-        window.__appBootStage = 'boot-folder-migration';
-        await workflowFolder.migrateOnBoot(); // event/workflow/folder.js
-        // Nạp vào appState (schema object nhờ migrate ngay trên) — mọi chỗ đọc về sau đi qua appState.
+        // Nạp Scope theo schema hiện tại; cài đặt mới mặc định không chọn folder.
         appState.set('activePlayListFolder', (await getMeta('activePlayListFolder')) || { song: null, video: null, photo: null });
         console.log(`writer: "workflowAppBoot.boot", page: "activePlayListFolder", content: "nạp từ meta"`);
         window.__appBootStage = 'boot-media-stats';
