@@ -99,8 +99,8 @@ function sanitizeVisualBgConfig(saved, current) {
     return {
         config,
         videoAudioRaw: src && src.videoAudio && typeof src.videoAudio === 'object' ? src.videoAudio : null,
-        videoResolutionRaw: saved.videoResolutionMode || saved.resolutionMode,
-        photoResolutionRaw: saved.photoResolutionMode || saved.resolutionMode,
+        videoResolutionRaw: saved.videoResolutionMode,
+        photoResolutionRaw: saved.photoResolutionMode,
     };
 }
 
