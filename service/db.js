@@ -1,105 +1,10 @@
 /**
- * service/db.js — CHUYỂN từ `service/db.js` (04/07/2026, phản hồi Giang mục 2: đây là DỊCH VỤ HẠ
- * TẦNG dùng chung toàn app — lớp truy cập IndexedDB thuần, không phải NGHIỆP VỤ — nên thuộc nhóm
- * `service/` cùng `state.js`/`task-manager.js`/`operation.js`, không phải `core/`). KHÔNG đổi
- * logic bên trong, chỉ đổi đường dẫn file + đường dẫn `<script>` trong index.html.
- *
- * Lớp truy cập IndexedDB cho toàn bộ app, dựa trên idb-keyval (UMD, nạp qua CDN trong <head>).
- * Quản lý 2 store riêng trong database `musicPlayerDB`:
- *   - `songs`: mỗi record 1 bài hát (xem schema trong PLAN_INDEXEDDB.md mục 1).
- *   - `meta`:  key-value đơn lẻ (playlistOrder, totalListenSeconds, bgImage, videoBg).
- * Tách 2 store riêng để computeStats() (about-stats.js) chỉ cần liệt kê đúng store `songs`,
- * không lẫn key của ảnh/video nền hay playlistOrder.
- *
- * QUAN TRỌNG — KHÔNG dùng 2 lệnh `idbKeyval.createStore(DB_NAME, ...)` độc lập (1 cho mỗi store)
- * như cách làm tưởng chừng hợp lý: mỗi lệnh đó tự gọi `indexedDB.open(DB_NAME)` RIÊNG, không version
- * cụ thể. `onupgradeneeded` chỉ chạy đúng 1 lần khi DB được tạo (version 0 -> 1) — connection nào
- * "thắng" race đó quyết định CHỈ store của lệnh đó được tạo thật. Tuỳ thứ tự tính năng nào được
- * dùng trước (nạp nhạc trước hay đổi ảnh nền trước), người dùng có thể kẹt với DB chỉ có 1 trong 2
- * store ('songs' hoặc 'meta'), gây lỗi `NotFoundError: One of the specified object stores was not
- * found` ngay khi đụng tới store còn thiếu — và vì đây xảy ra ngay ở lần mở DB đầu tiên trên máy đó,
- * lỗi sẽ lặp lại ở MỌI lần sau cho tới khi sửa đúng cách (xoá DB thủ công không phải giải pháp tốt
- * vì mất hết nhạc/ảnh đã lưu).
- *
- * Cách sửa: tự quản lý `indexedDB.open(DB_NAME, DB_VERSION)` ĐÚNG MỘT LẦN, tạo CẢ HAI store trong
- * cùng một `onupgradeneeded` (idempotent — kiểm tra `objectStoreNames.contains` trước khi tạo, để
- * vẫn chạy đúng cho DB cũ chỉ có sẵn 1 trong 2 store, tự bổ sung store còn thiếu mà KHÔNG mất data
- * đã có ở store kia). Sau đó bọc lại thành 2 "store accessor" cùng signature mà idb-keyval cần
- * (`(txMode, callback) => Promise`), để toàn bộ chỗ gọi `idbKeyval.get/set/del/keys(key, songsStore)`
- * ở các file khác (playlist.js, player-controls.js, about-stats.js...) không cần đổi gì.
- *
- * PHẢI nạp SỚM trong index.html (đầu nhóm core/), TRƯỚC playlist.js, player-controls.js,
- * equalizer-settings.js, subtitles.js, about-stats.js, id3-export.js — các file đó gọi
- * hàm helper định nghĩa ở đây.
- *
- * FIX (log 9->10, nguyên nhân gốc rễ THẬT của "không ra tiếng dù vẫn next/prev/cache list bình
- * thường" — phát hiện qua phân tích log unhandled-rejection + xác nhận bằng tài liệu IndexedDB):
- * `dbReadyPromise` (bản trước) là 1 `new Promise(...)` resolve/reject ĐÚNG 1 LẦN trong đời app —
- * mọi `makeStoreAccessor()` sau đó `.then((db) => ...)` lại CHÍNH connection `db` đã cache từ
- * lần resolve đầu tiên đó, vĩnh viễn, không bao giờ mở lại. Trên iOS Safari, khi tab/app bị ẩn đủ
- * lâu, trình duyệt có thể tự ĐÓNG connection IndexedDB đang mở để giải phóng tài nguyên (xem
- * IDBDatabase: 'close' event — MDN; cũng được xác nhận là hành vi thật gặp trên Chromium/WebKit
- * khi switch app rồi quay lại) — đây KHÔNG phải app tự gọi `db.close()`, mà do hệ điều hành/trình
- * duyệt áp đặt từ ngoài, đúng kiểu với việc AudioContext bị chuyển 'interrupted' (đã sửa ở mục 3).
- * Biến `db` trong closure của `makeStoreAccessor` vẫn TỒN TẠI trong RAM (không bị xoá), nhưng MỌI
- * lệnh `db.transaction(...)` gọi trên nó sau khi đã đóng đều THROW `InvalidStateError` — và vì
- * không có cơ chế phát hiện việc này + mở lại connection mới, MỌI truy vấn IndexedDB sau đó
- * (đọc bài hát, đọc/ghi thống kê...) vĩnh viễn thất bại cho tới khi reload trang.
- *
- * Đây giải thích ĐÚNG NGUYÊN VĂN hành vi quan sát được: playlist (đã load vào RAM —
- * `playlistCache`/`songNameIndex` — từ lúc mở app, KHÔNG cần đọc lại IndexedDB) vẫn hiển thị và
- * Next/Prev vẫn "chạy" được (chỉ tính index trong RAM, xem playNext()/playPrev()) — nhưng
- * `playSong()` cần `await getSongRecord(key)` (đọc blob THẬT từ IndexedDB) để có dữ liệu tạo
- * `audioPlayer.src` — lệnh đó throw, hàm `playSong()` dừng đột ngột tại dòng đó, KHÔNG BAO GIỜ
- * chạy tới `audioPlayer.src = ...`/`audioPlayer.play()` — audio element vẫn được tạo bình thường
- * (không crash gì), chỉ là không có dữ liệu thật nào được gán vào để phát, nên hoàn toàn im lặng.
- *
- * Giải pháp — 2 lớp bảo vệ, không phụ thuộc lẫn nhau (đề phòng lớp 1 bị bỏ lỡ):
- *   1. Gắn `db.onclose` ngay khi connection mở thành công — khi trình duyệt tự đóng connection,
- *      lập tức thay `dbReadyPromise` bằng 1 lượt `openDatabase()` MỚI, để lần `.then()` kế tiếp tự
- *      nhận được connection mới, không cần ai gọi gì thêm.
- *   2. PHÒNG TRƯỜNG HỢP `onclose` không bắn kịp/bị bỏ lỡ (đã ghi nhận thực tế là có thể xảy ra —
- *      xem báo cáo Chromium): `makeStoreAccessor()` tự bắt lỗi `db.transaction()` throw vì
- *      connection chết (`InvalidStateError`, hoặc message chứa "closing"/"closed"), TỰ mở 1
- *      connection mới (gọi `openDatabase()` trực tiếp, không chờ `dbReadyPromise` cũ) và RETRY
- *      đúng 1 lần trên connection mới đó trước khi để lỗi propagate ra ngoài — không retry vô hạn
- *      (tránh loop nếu lỗi thật là do dữ liệu/quyền, không phải do connection chết).
+ * service/db.js — IndexedDB service dùng chung toàn app.
+ * Quản lý schema hiện tại trong một lần mở database; media tách store metadata, Blob chính và thumbnail.
+ * Các accessor cung cấp giao diện Promise thống nhất cho các Workflow và Core.
  */
         const DB_NAME = 'musicPlayerDB';
-        // ver 12 "Multi Media" (plan-v12-multimedia.md mục 2/4): tăng lên 4 để buộc onupgradeneeded
-        // chạy lại, tự bổ sung 5 store còn thiếu cho DB cũ (v1/v2/v3) — KHÔNG mất dữ liệu
-        // songs/meta/languages đã có. 5 store mới:
-        //   - 'folders'     : metadata folder nhạc, key = folderId, value = { id, name }.
-        //   - 'folder_song' : mapping folderId -> danh sách bài trong folder, key = folderId,
-        //                     value = { list: [songKey|null, ...], empty: number } (tombstone
-        //                     null khi gỡ bài khỏi folder, KHÔNG splice — xem plan-v12 mục 4.b1
-        //                     "Schema — CHỐT bản đơn giản hoá cuối").
-        //   - 'images'      : ảnh người dùng thêm vào File Manager, key = imageKey, value =
-        //                     { blob, filename, addedAt }.
-        //   - 'albums'      : ĐÃ NGỪNG DÙNG (loại bỏ Album khỏi Photo Panel) — KHÔNG còn tạo mới
-        //                     cho lần cài đặt mới (đã bỏ khỏi khối tạo store bên dưới); store cũ
-        //                     (nếu người dùng từng có) vẫn còn tồn tại "mồ côi" trong IndexedDB —
-        //                     CỐ Ý không xoá cứng qua deleteObjectStore() để tránh mất dữ liệu ngoài
-        //                     phạm vi yêu cầu (chỉ gỡ TÍNH NĂNG, không chủ động xoá dữ liệu cũ).
-        //   - 'documents'   : ĐÃ NGỪNG DÙNG (loại bỏ Document Reader khỏi app) — KHÔNG còn tạo mới
-        //                     cho lần cài đặt mới (đã bỏ khỏi khối tạo store bên dưới); store cũ
-        //                     (nếu người dùng từng có) vẫn còn tồn tại "mồ côi" trong IndexedDB —
-        //                     CỐ Ý không xoá cứng qua deleteObjectStore() để tránh mất dữ liệu ngoài
-        //                     phạm vi yêu cầu (chỉ gỡ TÍNH NĂNG, không chủ động xoá dữ liệu cũ).
-        // MỚI (21/07/2026, module File Manager -> Video) — tăng lên 5, thêm 1 store nữa:
-        //   - 'videos'      : video người dùng thêm vào File Manager, key = videoKey, value =
-        //                     { blob, thumbBlob, width, height, duration, filename, addedAt } —
-        //                     CÙNG SCHEMA `images` (xem `thumbBlob`/`width`/`height` ở comment
-        //                     store 'images' trên) + thêm `duration` (giây, số thực, đo lúc upload
-        //                     — event/workflow/file-manager-video.js).
-        // Field `folder: { [folderId]: position }` trên record của store 'songs' KHÔNG cần đổi
-        // version DB (IndexedDB không ràng buộc schema trong value của 1 store) — chỉ cần các core
-        // function đọc/ghi record 'songs' biết thêm field này khi cần (việc của bước sau, xem
-        // plan-v12 mục 5 bước 2-3), KHÔNG thuộc phạm vi hạ tầng DB ở bước này.
-        // SỬA (06/10/2026, plan-media-db-split.md — Giang duyệt) — tăng lên 6: mỗi loại media tách 3 store riêng
-        // (meta / file chính / thumb — xem MEDIA_STORES_BY_TYPE ngay dưới). KHÔNG chuyển dữ liệu cũ (Giang chốt "xoá đi
-        // cài lại là xong"): DB v1-v5 lên v6 thì xoá thẳng 3 store media cũ (đang chứa Blob lẫn dữ liệu thường) + key
-        // thống kê cũ trong `meta`, xem openDatabase().
+        // Schema hiện tại. Database có version cũ hơn bị từ chối; không chuyển đổi dữ liệu.
         const DB_VERSION = 6;
 
         /**
@@ -176,16 +81,10 @@
                     // saveLanguagePack() ở lang.js). 'en' KHÔNG nằm trong store này — nó nằm cứng
                     // trong RAM (const trong lang.js), không qua IndexedDB.
                     if (!db.objectStoreNames.contains('languages')) db.createObjectStore('languages');
-                    // ver 12 "Multi Media" (plan-v12-multimedia.md) — 5 store mới, xem comment
-                    // đầy đủ ở khai báo DB_VERSION phía trên. Idempotent giống 'languages' ở trên,
-                    // để DB cũ (v1-v3) tự bổ sung mà không mất dữ liệu store khác đã có.
+                    // Store dữ liệu thư mục.
                     if (!db.objectStoreNames.contains('folders')) db.createObjectStore('folders');
                     if (!db.objectStoreNames.contains('folder_song')) db.createObjectStore('folder_song');
                     // ('images'/'videos' — giờ tạo ở vòng 9 store media phía trên.)
-                    // XOÁ (loại bỏ Album khỏi Photo Panel) — ngừng tạo store 'albums' cho lần cài
-                    // đặt mới (xem comment ở khai báo DB_VERSION phía trên).
-                    // XOÁ (loại bỏ Document Reader khỏi app) — ngừng tạo store 'documents' cho lần
-                    // cài đặt mới (xem comment ở khai báo DB_VERSION phía trên).
                 };
                 request.onsuccess = () => {
                     const db = request.result;
