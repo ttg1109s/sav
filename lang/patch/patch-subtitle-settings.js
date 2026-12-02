@@ -361,7 +361,6 @@ const LANG_PATCH_SUBTITLE_SETTINGS = {
     'settingsPlaylistBg.drive.clientIdLabel': 'Google OAuth Web Client ID', // Legacy key retained for translation compatibility.
     'settingsPlaylistBg.drive.notConfigured': 'OAuth is not configured in this SAV build',
     'settingsPlaylistBg.drive.statusLabel': 'Drive status',
-    'settingsPlaylistBg.drive.notConfigured': 'Not connected / not configured',
     'settingsPlaylistBg.drive.connect': 'Connect',
     'settingsPlaylistBg.drive.scan': 'Scan',
 
