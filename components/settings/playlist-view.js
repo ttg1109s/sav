@@ -34,7 +34,7 @@ const TPL_SETTINGS_PLAYLIST_VIEW = `
         <div>
             <h3 class="text-xs font-bold uppercase tracking-widest mb-2 ml-2" data-uitk="accentText" data-i18n="settingsPlaylistBg.sectionTitle">${t('settingsPlaylistBg.sectionTitle')}</h3>
             <div class="rounded-2xl flex flex-col overflow-hidden" data-uitk="cardBg cardBorder">
-                <!-- Media Type (Song/Video/Photo) giữ nguyên legacy event/state; Media Source là provider Local/Drive riêng. -->
+                <!-- Media Type (Song/Video/Photo); Media Source là provider Local/Drive riêng. -->
                 <div class="flex justify-between items-center p-4 border-b" data-uitk="dividerBorder cardHoverBg">
                     <span class="text-sm font-medium truncate" data-i18n="settingsPlaylistBg.mediaType.label">${t('settingsPlaylistBg.mediaType.label')}</span>
                     <select id="setting-playlist-media-source" class="rounded-lg px-2 py-1.5 text-xs outline-none w-32 text-right" data-uitk="inputBg inputBorder inputText">
