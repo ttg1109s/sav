@@ -210,14 +210,14 @@
                 recordReq.onsuccess = () => {
                     const record = recordReq.result;
                     if (!record) return;
-                    const type = record.type || 'song';
+                    const type = record.type;
                     const cursorReq = store.openCursor();
                     cursorReq.onerror = () => tx.abort();
                     cursorReq.onsuccess = () => {
                         const cursor = cursorReq.result;
                         if (cursor) {
                             const current = cursor.value;
-                            if (cursor.key !== folderId && (current.type || 'song') === type && current.name === newName) {
+                            if (cursor.key !== folderId && (current.type) === type && current.name === newName) {
                                 result.status = 'duplicateName';
                                 return; // no writes; stop scanning early
                             }
@@ -265,7 +265,7 @@
                         const cursor = cursorReq.result;
                         if (cursor) {
                             const current = cursor.value;
-                            if ((current.type || 'song') === type && current.name === record.name) duplicateName = true;
+                            if ((current.type) === type && current.name === record.name) duplicateName = true;
                             cursor.continue();
                             return;
                         }
@@ -300,7 +300,7 @@
                     if (--pending !== 0) return;
                     const map = mapReq.result;
                     if (!map || !folderReq.result) { result.status = 'notFound'; return; }
-                    if ((folderReq.result.type || 'song') !== type) { result.status = 'typeMismatch'; return; }
+                    if ((folderReq.result.type) !== type) { result.status = 'typeMismatch'; return; }
                     if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return; }
                     // Process in input order. Existing position is restored for tombstoned membership.
                     for (let i = 0; i < keys.length; i++) {
@@ -362,7 +362,7 @@
                     if (--pending !== 0) return;
                     const map = mapReq.result;
                     if (!map || !folderReq.result) { result.status = 'notFound'; return; }
-                    if ((folderReq.result.type || 'song') !== type) { result.status = 'typeMismatch'; return; }
+                    if ((folderReq.result.type) !== type) { result.status = 'typeMismatch'; return; }
                     if (!Array.isArray(map.list)) { result.status = 'invalidFolderMap'; return;}
                     keys.forEach((key, index) => {
                         const meta = metas[index];
@@ -411,7 +411,7 @@
                     if (--pending !== 0) return;
                     const record = folderReq.result;
                     if (!record) { result.status = 'notFound'; return; }
-                    if ((record.type || 'song') !== type) { result.status = 'typeMismatch'; return; }
+                    if ((record.type) !== type) { result.status = 'typeMismatch'; return; }
                     // Scan metadata store inside the same transaction. This also repairs references that
                     // were missing from folder_song due to earlier partial failures.
                     const cursorReq = media.openCursor();
@@ -895,7 +895,7 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                     cursorReq.onsuccess = () => {
                         const cursor = cursorReq.result;
                         if (!cursor) { deleteMediaStores(); return; }
-                        if ((cursor.value.type || 'song') !== type) { cursor.continue(); return; }
+                        if ((cursor.value.type) !== type) { cursor.continue(); return; }
                         const mapReq = folderStore.get(cursor.key);
                         mapReq.onerror = () => tx.abort();
                         mapReq.onsuccess = () => {
@@ -927,7 +927,7 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                         folderReq.onerror = () => tx.abort();
                         folderReq.onsuccess = () => {
                             const folderRecord = folderReq.result;
-                            if (!folderRecord || (folderRecord.type || 'song') !== type) {
+                            if (!folderRecord || (folderRecord.type) !== type) {
                                 needsFallback = true;
                                 finishPointers();
                                 return;
@@ -998,7 +998,7 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                 folderReq.onsuccess = () => {
                     const cursor = folderReq.result;
                     if (cursor) {
-                        if ((cursor.value.type || 'song') === type) {
+                        if ((cursor.value.type) === type) {
                             seenFolderIds.add(cursor.key);
                             maps.put({ list: [], empty: 0 }, cursor.key);
                             result.resetFolderCount++;
