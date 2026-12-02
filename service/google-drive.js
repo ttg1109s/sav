@@ -15,7 +15,7 @@ const googleDriveService = (() => {
 
     function getClientId() { return GOOGLE_OAUTH_CLIENT_ID.trim(); }
     function isConnected() { return Boolean(accessToken && Date.now() < tokenExpiresAt); }
-    function hasMetadataPermission() { return grantedScopes.split(/\\s+/).includes(SCOPE); }
+    function hasMetadataPermission() { return grantedScopes.split(/\s+/).includes(SCOPE); }
     function getStatus() {
         return { status: isConnected() && hasMetadataPermission() ? 'connected_authorized' : 'not_connected',
             connected: isConnected(), authorized: isConnected() && hasMetadataPermission(), scope: grantedScopes,
@@ -97,6 +97,16 @@ const googleDriveService = (() => {
             }
             pageToken = data.nextPageToken || null;
         } while (pageToken);
+        // Reconcile only after every page succeeded: a failed/partial scan must never erase the prior index.
+        const seenIds = new Set(records.map((record) => record.id));
+        let removed = 0;
+        for (const [id, oldRecord] of metadataIndex) {
+            if (oldRecord.source === 'drive' && !seenIds.has(id)) {
+                metadataIndex.delete(id);
+                removed++;
+            }
+        }
+
         let added = 0, updated = 0, skipped = 0;
         for (const record of records) {
             const oldRecord = metadataIndex.get(record.id);
@@ -110,7 +120,7 @@ const googleDriveService = (() => {
             metadataIndex.set(record.id, record);
         }
         return { status: 'scan_complete', provider: 'google_drive', storage: 'memory', pages, scanned: records.length,
-            added, updated, skipped, ignored: 0,
+            added, updated, skipped, removed, ignored: 0,
             byMediaType: { song: records.filter(x => x.mediaType === 'song').length,
                 video: records.filter(x => x.mediaType === 'video').length, photo: records.filter(x => x.mediaType === 'photo').length },
             indexedAt: new Date().toISOString(),
