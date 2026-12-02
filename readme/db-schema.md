@@ -3,7 +3,7 @@
 Tài liệu thường trực của tầng dữ liệu `service/db.js`. Đọc cùng [core-function-conventions.md](./core-function-conventions.md)
 Rule 3b (core chỉ được gọi hàm GHI; hàm ĐỌC thuộc Workflow).
 
-- Tên DB: `musicPlayerDB`, `DB_VERSION = 1`. Thư viện: `idb-keyval` (CDN) qua accessor dùng chung 1 connection
+- Tên DB: `musicPlayerDB`, `DB_VERSION = 6`. Thư viện: `idb-keyval` (CDN) qua accessor dùng chung 1 connection
   (`makeStoreAccessor()` / `makeMultiStoreAccessor()` — tự mở lại connection + thử lại 1 lần khi connection chết).
 
 ## 1. Store
