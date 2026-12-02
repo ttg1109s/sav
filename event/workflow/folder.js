@@ -160,33 +160,5 @@ const workflowFolder = {
         blurFolderTileRenameInput(); // core/file-manager/folder-picker-ui.js
     },
 
-    // ============================== Migrate lúc boot ==============================
 
-    /** Migrate 1 lần (idempotent qua cờ meta) — `folderIndex` rồi `activePlayListFolder`. Gọi lúc boot
-     * (event/workflow/app-boot.js), TRƯỚC mọi chỗ đọc 2 field này. */
-    async migrateOnBoot() {
-        await this._migrateFolderIndex();
-        await this._migrateActivePlayListFolder();
-    },
-
-    /** Build `meta.folderIndex` từ toàn bộ store `folders` (nơi duy nhất quét toàn bộ, chỉ chạy 1 lần). */
-    async _migrateFolderIndex() {
-        if (await getMeta('folderIndexMigrated')) return; // guard: đã migrate — service/db.js
-        const records = await this._readFolders(await getAllFolderKeys()); // service/db.js
-        await writeFolderIndexMigration(buildFolderIndexFromRecords(records)); // core/file-manager/folder.js
-    },
-
-    /** `meta.activePlayListFolder` từ string phẳng sang `{song, video, photo}`. */
-    async _migrateActivePlayListFolder() {
-        if (await getMeta('activePlayListFolderMigrated')) return; // guard: đã migrate — service/db.js
-        const oldValue = await getMeta('activePlayListFolder'); // service/db.js — dạng cũ: string|null|undefined
-        const folderRecord = await this._readLegacyScopeFolder(oldValue);
-        await writeActivePlayListFolderMigration(computeMigratedActivePlayListFolder(oldValue, folderRecord)); // core/file-manager/folder.js
-    },
-
-    /** Record folder của giá trị Scope dạng cũ (null nếu không phải id). */
-    async _readLegacyScopeFolder(oldValue) {
-        if (typeof oldValue !== 'string' || !oldValue) return null; // guard: không phải dạng cũ
-        return (await getFolderRecord(oldValue)) || null; // service/db.js
-    },
 };
