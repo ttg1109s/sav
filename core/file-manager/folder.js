@@ -98,15 +98,6 @@ function buildFolderIndexFromRecords(records) {
     return folderIndex;
 }
 
-/** Pure — `meta.activePlayListFolder` dạng cũ (string phẳng) -> `{song, video, photo}`; giá trị cũ gán vào đúng field theo
- * type của folder đó (`folderRecord` null = folder đã mất -> bỏ). */
-function computeMigratedActivePlayListFolder(oldValue, folderRecord) {
-    const next = { song: null, video: null, photo: null };
-    const type = folderRecord ? (folderRecord.type || 'song') : null;
-    if (type && Object.prototype.hasOwnProperty.call(next, type)) next[type] = oldValue;
-    return next;
-}
-
 /** Pure — key đang thật sự trong folder (bỏ tombstone null). */
 function getFolderSongKeys(folderMap) {
     return folderMap.list.filter(k => k != null);
@@ -252,14 +243,3 @@ async function resetFolderRecordSettings(folderId) {
     return updateFolderRecordAtomic(folderId, { excludeFromMainPlaylist: false, isReadOnly: false, applyFilter: true, filterConfig: null }); // service/db.js
 }
 
-/** Ghi kết quả migrate 1 lần `meta.folderIndex` + cờ đã migrate. */
-async function writeFolderIndexMigration(folderIndex) {
-    await setMeta('folderIndex', folderIndex); // service/db.js
-    await setMeta('folderIndexMigrated', true);
-}
-
-/** Ghi kết quả migrate 1 lần `meta.activePlayListFolder` (dạng `{song, video, photo}`) + cờ đã migrate. */
-async function writeActivePlayListFolderMigration(next) {
-    await setMeta('activePlayListFolder', next); // service/db.js
-    await setMeta('activePlayListFolderMigrated', true);
-}
