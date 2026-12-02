@@ -26,7 +26,6 @@ const VISUAL_BG_NEXT_ORDERS = ['random', 'sequential', 'playlist'];
 const VISUAL_BG_DURATION_MODES = ['duration', 'fixtime']; // "Seconds per video/photo" — dùng chung video/ảnh
 const VISUAL_BG_DURATION_SECONDS_MIN = 0.5; // picker "Seconds per video/photo": 0.5-60s, bước 0.1s
 const VISUAL_BG_DURATION_SECONDS_MAX = 60;
-const VISUAL_BG_LEGACY_SLIDESHOW_MIN_SECONDS = 5; // `slideshow.intervalSeconds` đời cũ — chỉ nhận khi ≥ 5s
 
 /** Mode 'audio': 1 pha xoay/giãn chạy trọn `duration` rồi mới lấy mẫu nhạc chốt pha kế; `duration` tính từ BPM/energy lúc
  * chốt pha, cùng công thức core/visualizer/types/space.js. */
@@ -39,7 +38,6 @@ const VISUAL_BG_GRADIENT_MUSIC_FACTOR_MAX = 2.2;
 /**
  * Khôi phục cấu hình đã lưu lên nền `current`: mỗi field lấy giá trị lưu nếu hợp lệ, không thì giữ `current`. 3 phần cần
  * core khác (tiếng từng video, Resolution Video/Photo) trả RAW để Workflow chuẩn hoá tiếp.
- * `durationSeconds` lạ -> thử `slideshow.intervalSeconds` đời cũ; Resolution thiếu -> `resolutionMode` chung đời cũ.
  * @param {object} saved - object đọc từ DB (đã kiểm là object)
  * @param {object} current - appConfigVisualBg.getAll()
  * @returns {{config: object, videoAudioRaw: object|null, videoResolutionRaw: *, photoResolutionRaw: *}}
@@ -60,8 +58,6 @@ function sanitizeVisualBgConfig(saved, current) {
         : { ...current.pending };
 
     const ds = saved.durationSeconds;
-    const legacy = saved.slideshow && typeof saved.slideshow.intervalSeconds === 'number' && saved.slideshow.intervalSeconds >= VISUAL_BG_LEGACY_SLIDESHOW_MIN_SECONDS
-        ? saved.slideshow.intervalSeconds : current.durationSeconds;
 
     const g = saved.gradientMovement && typeof saved.gradientMovement === 'object' ? saved.gradientMovement : {};
     const c = current.gradientMovement;
@@ -90,7 +86,7 @@ function sanitizeVisualBgConfig(saved, current) {
         listPlaybackMode: VISUAL_BG_LIST_PLAYBACK_MODES.includes(saved.listPlaybackMode) ? saved.listPlaybackMode : current.listPlaybackMode,
         nextOrder: VISUAL_BG_NEXT_ORDERS.includes(saved.nextOrder) ? saved.nextOrder : current.nextOrder,
         durationMode: VISUAL_BG_DURATION_MODES.includes(saved.durationMode) ? saved.durationMode : current.durationMode,
-        durationSeconds: typeof ds === 'number' && ds >= VISUAL_BG_DURATION_SECONDS_MIN && ds <= VISUAL_BG_DURATION_SECONDS_MAX ? ds : legacy,
+        durationSeconds: typeof ds === 'number' && ds >= VISUAL_BG_DURATION_SECONDS_MIN && ds <= VISUAL_BG_DURATION_SECONDS_MAX ? ds : current.durationSeconds,
         colorMode: VISUAL_BG_COLOR_MODES.includes(saved.colorMode) ? saved.colorMode : current.colorMode,
         solidColor: typeof saved.solidColor === 'string' ? saved.solidColor : current.solidColor,
         gradientAngleDeg: typeof saved.gradientAngleDeg === 'number' ? saved.gradientAngleDeg : current.gradientAngleDeg,
