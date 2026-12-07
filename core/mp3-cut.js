@@ -6,11 +6,11 @@
  *   - 'frames' — nguồn MP3 và không fade: chép nguyên các frame gốc (`buildMp3FrameCut()`), không giải mã/mã hoá lại -> âm
  *     thanh giống hệt bản gốc (đủ kênh, đúng sample rate, đúng bitrate). Điểm cắt làm tròn ra biên frame (~26 ms).
  *   - 'reencode' — nguồn khác MP3 (m4a, flac, wav...) hoặc có Fade in/out: giải mã (Workflow) -> `sliceAudioBufferToPcm16()`
- *     (cắt + fade tuyến tính) -> `encodeMp3FromPcm16()` (lamejs, MP3_REENCODE_KBPS).
+ *     (cắt + fade tuyến tính) -> `encodeMp3FromPcm16()` (lamejs, bitrate suy ra từ bitrate trung bình nguồn).
  * Lỗi cũ (20/10/2026): bản trước mã hoá từ `getDecodedData()` của WaveSurfer — v7 giải mã ở 8000 Hz mặc định nên file cắt
  * bị đục/méo, khác bản gốc.
  *
- * `encodeMp3FromPcm16()` gọi thẳng lamejs (CDN, pages/subtitle-editor.html) — chưa audit Rule 3d, đã ghi sổ vi phạm.
+ * `encodeMp3FromPcm16()` cô lập lamejs (CDN, pages/subtitle-editor.html) — wrapper Rule 3d; giữ API mã hoá tập trung để có thể thay encoder.
  *
  * NẠP SAU: không phụ thuộc gì (lamejs chỉ cần lúc chạy).
  */
@@ -21,7 +21,6 @@ const MP3_BITRATE_KBPS_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128,
 const MP3_SAMPLE_RATES_BY_VERSION = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
 const MP3_SYNC_SCAN_LIMIT_BYTES = 65536; // dò frame đầu trong 64 KB sau ID3v2
 const MP3_MIN_CHAINED_FRAMES = 3; // ≥3 frame nối liền mới coi là MP3 thật (tránh khớp nhầm 0xFFE trong dữ liệu rác)
-const MP3_REENCODE_KBPS = 256;
 const MP3_REENCODE_DEFAULT_SAMPLE_RATE = 44100; // nguồn không phải MP3: giải mã về 44.1 kHz (chuẩn MPEG1)
 const MP3_REENCODE_BLOCK = 1152;
 
@@ -88,7 +87,9 @@ function indexMp3Frames(bytes) {
     if (isInfoFrame) {
         offsets.shift(); sizes.shift(); bitrateIndexes.shift();
     }
-    return { offsets, sizes, bitrateIndexes, sampleRate: ref.sampleRate, samplesPerFrame: ref.samplesPerFrame, delaySamples };
+    const bitrateTable = ref.version === 3 ? MP3_BITRATE_KBPS_V1 : MP3_BITRATE_KBPS_V2;
+    const averageBitrateKbps = bitrateIndexes.reduce((sum, brIdx) => sum + bitrateTable[brIdx], 0) / bitrateIndexes.length;
+    return { offsets, sizes, bitrateIndexes, sampleRate: ref.sampleRate, samplesPerFrame: ref.samplesPerFrame, delaySamples, averageBitrateKbps };
 }
 
 /**
@@ -148,13 +149,24 @@ function buildMp3FrameCut(bytes, index, startSec, endSec) {
  * Cách cắt + sample rate giải mã. 'frames' khi có bảng frame MP3 và không fade; còn lại 'reencode' (giải mã ở sample rate
  * gốc của MP3 để không resample, nguồn khác ở MP3_REENCODE_DEFAULT_SAMPLE_RATE).
  * @param {ReturnType<typeof indexMp3Frames>} index @param {number} fadeInMs @param {number} fadeOutMs
- * @returns {{method: 'frames'|'reencode', sampleRate: number, fadeInSec: number, fadeOutSec: number}}
+ * @param {number} sourceByteLength Kích thước file nguồn (để ước lượng bitrate nếu nguồn không phải MP3)
+ * @param {number} sourceDurationSec Thời lượng file nguồn
+ * @returns {{method: 'frames'|'reencode', sampleRate: number, bitrateKbps: number|null, fadeInSec: number, fadeOutSec: number}}
  */
-function resolveCutMp3Plan(index, fadeInMs, fadeOutMs) {
+function resolveCutMp3Plan(index, fadeInMs, fadeOutMs, sourceByteLength = 0, sourceDurationSec = 0) {
     const canCopyFrames = !!index && fadeInMs <= 0 && fadeOutMs <= 0;
+    const sampleRate = index ? index.sampleRate : MP3_REENCODE_DEFAULT_SAMPLE_RATE;
+    const sourceBitrateKbps = index
+        ? index.averageBitrateKbps
+        : (sourceDurationSec > 0 ? (sourceByteLength * 8) / sourceDurationSec / 1000 : 0);
+    const bitrateTable = sampleRate >= 32000 ? MP3_BITRATE_KBPS_V1 : MP3_BITRATE_KBPS_V2;
+    const maxBitrate = bitrateTable[bitrateTable.length - 1];
+    const bitrateKbps = canCopyFrames ? null : bitrateTable.filter((kbps) => kbps > 0 && kbps <= Math.min(sourceBitrateKbps, maxBitrate)).pop();
+    if (!canCopyFrames && !bitrateKbps) throw new Error('Không xác định được bitrate nguồn hợp lệ để mã hoá MP3.');
     return {
         method: canCopyFrames ? 'frames' : 'reencode',
-        sampleRate: index ? index.sampleRate : MP3_REENCODE_DEFAULT_SAMPLE_RATE,
+        sampleRate,
+        bitrateKbps,
         fadeInSec: Math.max(0, fadeInMs) / 1000,
         fadeOutSec: Math.max(0, fadeOutMs) / 1000,
     };
@@ -203,12 +215,16 @@ function sliceAudioBufferToPcm16(audioBuffer, startSec, endSec, fadeInSec = 0, f
 }
 
 /**
- * Mã hoá PCM 16-bit -> các khúc MP3 (lamejs, MP3_REENCODE_KBPS). Mono truyền 1 kênh, stereo truyền cặp trái/phải cùng
- * khối 1152 mẫu (1 frame MPEG1).
- * @param {{channels: Int16Array[], sampleRate: number}} pcm @returns {Int8Array[]}
+ * Mã hoá PCM 16-bit -> các khúc MP3 qua lamejs. Đây là wrapper thư viện ngoài Rule 3d: cô lập encoder
+ * để có thể thay thư viện mà không đổi các luồng Cut MP3. Mono truyền 1 kênh, stereo truyền cặp trái/phải
+ * cùng khối 1152 mẫu (1 frame MPEG1).
+ * @param {{channels: Int16Array[], sampleRate: number}} pcm @param {number} bitrateKbps bitrate nguồn đã quy đổi về mức MP3 hợp lệ
+ * @returns {Int8Array[]}
  */
-function encodeMp3FromPcm16(pcm) {
-    const encoder = new lamejs.Mp3Encoder(pcm.channels.length, pcm.sampleRate, MP3_REENCODE_KBPS);
+function encodeMp3FromPcm16(pcm, bitrateKbps) {
+    const supportedBitrates = pcm.sampleRate >= 32000 ? MP3_BITRATE_KBPS_V1 : MP3_BITRATE_KBPS_V2;
+    if (!supportedBitrates.includes(bitrateKbps)) throw new Error(`Bitrate MP3 không hợp lệ cho ${pcm.sampleRate} Hz: ${bitrateKbps} kbps.`);
+    const encoder = new lamejs.Mp3Encoder(pcm.channels.length, pcm.sampleRate, bitrateKbps);
     const left = pcm.channels[0];
     const right = pcm.channels[1] || pcm.channels[0];
     const chunks = [];
