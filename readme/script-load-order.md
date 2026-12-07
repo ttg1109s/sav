@@ -788,10 +788,10 @@ Trang riêng, mở qua `pages/subtitle-editor.html?song=<key mã hoá>` (`servic
 39. `service/db.js`
 40. `service/song-key-cipher.js`
 41. `service/task-manager.js`
-42. `core/loading-shield-util.js` — cần: `service/state.js` (appState), `service/task-manager.js` (taskManager), refs `loadingShield`/`loadingText` từ script inline #2
 
 **Core**
 
+42. `core/loading-shield-util.js` — cần: `service/state.js` (appState), `service/task-manager.js` (taskManager), refs `loadingShield`/`loadingText` từ script inline #2
 43. `core/upload-validation.js`
 44. `core/subtitle/subtitles.js`
 45. `core/subtitle/subtitles-ui.js` — cần: `core/ui-theme/icon-svg-ui.js` (iconSvg)
