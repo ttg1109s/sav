@@ -13,7 +13,7 @@
 
 ## 1. Tổng quan
 
-- **303 FAIL** ở **34 file**; 0 chờ chốt; 619 dòng máy quét báo nhưng review loại (mục 5).
+- **302 FAIL** ở **33 file**; 0 chờ chốt; 619 dòng máy quét báo nhưng review loại (mục 5).
 - Cập nhật 07/10/2026 (cùng ngày lập sổ): gỡ Service Worker tải file lớn (`sw.js`, `core/large-file-download.js`) xoá 4 dòng FAIL (1312 → 1308, 142 → 141 file). Bảng tỉ lệ ngay dưới giữ số đo lúc lập sổ.
 - Cập nhật 07/10/2026 (game Arrow): sửa nợ trong đúng các method bị đụng khi nối game mới — `workflowGameplay.start` (3 dòng: pause/currentTime trong Workflow, 2 lần get), `workflowGameCatalog.armGame` (2 lần get), `workflowAudioAnalysis._tick` (Math.floor) — xoá 5 dòng FAIL (1308 → 1303). Code mới của game Arrow không thêm dòng nào.
 - Cập nhật 12/10/2026 (plan-event-bus-wiring-07-10-2026 **đợt 1 — EQ**): nội dung Generic Drawer Edit EQ đi Listener → Router (ủy quyền 1 lần, `data-eq-*`), xoá `_wireListView()`/`_wireEditView()` — xoá 11 dòng "Workflow tự gắn sự kiện"; method bị đụng `_previewBandGain` dọn luôn nợ ghi DOM (core -ui mới `core/eq-presets-drawer-ui.js`) — xoá 1 dòng "Workflow tự thao tác DOM" (1303 → 1291). Số đầu mục/bảng §3 đếm lại theo dòng thật (đã lệch từ cập nhật game Arrow).
@@ -105,7 +105,7 @@
 | Core rule | Rule 3a — Core gọi Core | 31 |  |
 | Core rule | Rule 3b — Core tự đọc DB/service | 0 |  |
 | Core rule | Rule 3b — Core tự đọc nguồn khác | 1 |  |
-| Core rule | Rule 3d — wrapper thư viện ngoài chưa audit | 1 |  |
+| Core rule | Rule 3d — wrapper thư viện ngoài chưa audit | 0 |  |
 | Core rule | Rule 4 — ghi state thiếu console.log | 2 |  |
 | Core rule | Rule 5a — Core gắn sự kiện | 27 |  |
 | Core rule | Rule 5c — thiếu hậu tố -ui | 3 |  |
@@ -1215,3 +1215,5 @@ _Đã dọn hết 21/10/2026 (2 chỗ `requestVideoFrameCallback` qua adapter `r
 - Cập nhật 28/11/2026 (plan-debt-domains — Auto-Switch visual, Rule 1): `pickNextAutoSwitchStyleFromGroupList` tách thành 2 hàm Core thuần `pickNextAutoSwitchStyleFromGroupListRandom`/`...Sequential`; Workflow `workflowAutoSwitchVisual._pickNextStyle()` dùng `VirtualMachineState.run()` chọn thuật toán theo `autoSwitchVisualMode`. Giữ nguyên hành vi: sequential đi group kế (current group không có trong candidates thì group đầu); random tránh group hiện tại nếu có nhiều group; group style `random` tiếp tục tránh style hiện tại nếu có nhiều style. Xoá 1 FAIL Rule 1 khỏi ledger; Rule 1 chi tiết 40 → 39.
 
 ← [Quay lại README](../README.md)
+
+- Cập nhật 07/12/2026 (**Cut MP3 + Loading Shield**): `core/mp3-cut.js::encodeMp3FromPcm16()` được audit chính thức theo Rule 3d (cô lập lamejs 1.2.0; bitrate nhận qua tham số, không đọc state). Xoá 1 FAIL Rule 3d, tổng 303 → 302 ở 33 file. Subtitle Editor mount Loading Shield riêng (không dùng `app-mount.js`), nạp `core/loading-shield-util.js` sau state/taskManager; Workflow bọc đọc nguồn → cắt/fade → mã hoá → giao file trong 1 shield, modal báo kết quả chỉ hiện sau khi shield tắt. Listener/Router giữ nguyên tuyến event bus.
