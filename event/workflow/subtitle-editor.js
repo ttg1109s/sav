@@ -27,6 +27,18 @@ const SUBTITLE_CUT_MP3_BY_METHOD = {
     reencode: (job) => workflowSubtitleEditor._cutMp3Reencode(job),
 };
 
+/** Nhãn Loading Shield theo đích xuất. */
+const SUBTITLE_CUT_SHIELD_TEXT_BY_TARGET = {
+    download: () => t('subtitleEditor.cutMp3.exporting'),
+    insert: () => t('subtitleEditor.cutMp3.saving'),
+};
+/** Thông báo hậu xử lý theo kết quả giao file; chỉ chạy sau khi Loading Shield đóng. */
+const SUBTITLE_CUT_NOTICE_BY_STATUS = {
+    invalidSize: (result) => alertModal(tFormat('common.validate.generatedNotSaved', { reason: result.reason })),
+    inserted: () => alertModal(t('subtitleEditor.cutMp3.inserted')),
+    downloadStarted: () => Promise.resolve(),
+};
+
 /** Đích của file cắt (lựa chọn ở modal Cut). */
 const SUBTITLE_CUT_MP3_DELIVER_BY_TARGET = {
     download: (cut, fileName) => workflowSubtitleEditor._downloadCutBlob(cut.blob, fileName),
@@ -1616,9 +1628,7 @@ const workflowSubtitleEditor = {
         this._cutMp3Busy = true;
         setSubtitleToolButtonBusy(btnCutMp3, true); // core/subtitle/subtitles-ui.js
         try {
-            const shieldText = target === 'insert'
-                ? t('subtitleEditor.cutMp3.saving')
-                : t('subtitleEditor.cutMp3.exporting');
+            const shieldText = SUBTITLE_CUT_SHIELD_TEXT_BY_TARGET[target]();
             const shieldResult = await withLoadingShield(shieldText, async () => {
                 // Cho nút Cut và Loading Shield kịp vẽ trước việc nặng (giải mã/mã hoá chặn main thread).
                 await new Promise((resolve) => { taskManager.onceFrame(resolve, 2, 'subtitleCutMp3Paint'); });
@@ -1634,14 +1644,10 @@ const workflowSubtitleEditor = {
                 const cut = await SUBTITLE_CUT_MP3_BY_METHOD[plan.method](job);
                 const fileName = buildCutMp3FileName(s._record.tag?.title || s._songKey, secToStr(s._region.start), secToStr(s._region.end)); // core/mp3-cut.js + core/subtitle/subtitles.js
                 const delivery = await SUBTITLE_CUT_MP3_DELIVER_BY_TARGET[target](cut, fileName);
-                return delivery || { status: 'downloadStarted' };
+                return delivery;
             });
             if (shieldResult === LOADING_SHIELD_BUSY) return;
-            if (shieldResult.status === 'invalidSize') {
-                await alertModal(tFormat('common.validate.generatedNotSaved', { reason: shieldResult.reason })); // core/modal-choice-ui.js
-            } else if (shieldResult.status === 'inserted') {
-                await alertModal(t('subtitleEditor.cutMp3.inserted')); // core/modal-choice-ui.js
-            }
+            await (SUBTITLE_CUT_NOTICE_BY_STATUS[shieldResult.status] || (() => Promise.resolve()))(shieldResult);
         } catch (err) {
             console.error('[subtitle-editor] Cắt MP3 thất bại:', err);
             await alertModal(t('subtitleEditor.cutMp3.error')); // core/modal-choice-ui.js
