@@ -145,24 +145,29 @@ function buildMp3FrameCut(bytes, index, startSec, endSec) {
     return { bytes: out, durationSec: (to - from) * secPerFrame };
 }
 
+/** Ước lượng bitrate trung bình từ kích thước + thời lượng nguồn không phải MP3 (vd AAC/FLAC/WAV).
+ * Với WAV, đây là tốc độ dữ liệu PCM thô; resolveCutMp3Plan() sẽ giới hạn theo bảng MP3.
+ * @param {number} byteLength @param {number} durationSec @returns {number}
+ */
+function estimateSourceBitrateKbps(byteLength, durationSec) {
+    if (!(byteLength > 0) || !(durationSec > 0)) throw new Error('Thiếu kích thước hoặc thời lượng nguồn để ước lượng bitrate.');
+    return (byteLength * 8) / durationSec / 1000;
+}
+
 /**
  * Cách cắt + sample rate giải mã. 'frames' khi có bảng frame MP3 và không fade; còn lại 'reencode' (giải mã ở sample rate
  * gốc của MP3 để không resample, nguồn khác ở MP3_REENCODE_DEFAULT_SAMPLE_RATE).
  * @param {ReturnType<typeof indexMp3Frames>} index @param {number} fadeInMs @param {number} fadeOutMs
- * @param {number} sourceByteLength Kích thước file nguồn (để ước lượng bitrate nếu nguồn không phải MP3)
- * @param {number} sourceDurationSec Thời lượng file nguồn
- * @returns {{method: 'frames'|'reencode', sampleRate: number, bitrateKbps: number|null, fadeInSec: number, fadeOutSec: number}}
+ * @param {number} sourceBitrateKbps Bitrate trung bình nguồn do Workflow chuẩn bị
+ * @returns {{method: 'frames'|'reencode', sampleRate: number, bitrateKbps: number, fadeInSec: number, fadeOutSec: number}}
  */
-function resolveCutMp3Plan(index, fadeInMs, fadeOutMs, sourceByteLength = 0, sourceDurationSec = 0) {
+function resolveCutMp3Plan(index, fadeInMs, fadeOutMs, sourceBitrateKbps) {
     const canCopyFrames = !!index && fadeInMs <= 0 && fadeOutMs <= 0;
     const sampleRate = index ? index.sampleRate : MP3_REENCODE_DEFAULT_SAMPLE_RATE;
-    const sourceBitrateKbps = index
-        ? index.averageBitrateKbps
-        : (sourceDurationSec > 0 ? (sourceByteLength * 8) / sourceDurationSec / 1000 : 0);
+    if (!(sourceBitrateKbps > 0)) throw new Error('Không xác định được bitrate nguồn hợp lệ để mã hoá MP3.');
     const bitrateTable = sampleRate >= 32000 ? MP3_BITRATE_KBPS_V1 : MP3_BITRATE_KBPS_V2;
     const maxBitrate = bitrateTable[bitrateTable.length - 1];
-    const bitrateKbps = canCopyFrames ? null : bitrateTable.filter((kbps) => kbps > 0 && kbps <= Math.min(sourceBitrateKbps, maxBitrate)).pop();
-    if (!canCopyFrames && !bitrateKbps) throw new Error('Không xác định được bitrate nguồn hợp lệ để mã hoá MP3.');
+    const bitrateKbps = bitrateTable.filter((kbps) => kbps > 0 && kbps <= Math.min(sourceBitrateKbps, maxBitrate)).pop() || bitrateTable[1];
     return {
         method: canCopyFrames ? 'frames' : 'reencode',
         sampleRate,
