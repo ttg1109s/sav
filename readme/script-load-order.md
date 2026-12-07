@@ -719,8 +719,7 @@ Trang riêng, mở qua `pages/subtitle-editor.html?song=<key mã hoá>` (`servic
   của container); thanh Shift; dải công cụ cuộn ngang (Upload, Auto timing, Thêm dòng, Tạo từ vùng chọn, Split, Cut,
   Shift, Phát vùng chọn, Xuất SRT). `<body>` cố định chiều cao viewport để vùng danh sách cuộn đúng.
 - **Script:** i18n nạp **đủ 9** patch dù trang chỉ dùng 2 (`lang.js` gộp cứng cả 9). UI Theme chỉ nạp 5 file thuần
-  (`light/dark/morphin/registry/apply-ui`) — không nạp `core/config.js`. Script inline #2 mount `TPL_GENERIC_DRAWER`
-  vào `<body>` và khai 4 ref (`genericDrawerOverlay/Panel/Header/Body`). `components/loading-shield.js` + script inline #2 mount `TPL_LOADING_SHIELD` và khai ref `loadingShield`/`loadingText`; sau `service/task-manager.js` nạp `core/loading-shield-util.js` (cần state, taskManager và 2 ref đã mount). `service/state.js` + 3 package
+  (`light/dark/morphin/registry/apply-ui`) — không nạp `core/config.js`. `components/loading-shield.js` + script inline #2 mount `TPL_LOADING_SHIELD` và khai ref `loadingShield`/`loadingText`; `components/generic-drawer.js` + script inline #3 mount `TPL_GENERIC_DRAWER` và khai 4 ref (`genericDrawerOverlay/Panel/Header/Body`). Sau `service/task-manager.js` nạp `core/loading-shield-util.js` (cần state, taskManager và 2 ref đã mount). `service/state.js` + 3 package
   (`subtitle-editor`, `app-misc`, `generic-drawer`) + bản ghi `service/state/record/subtitle-editor.js`.
   `service/task-manager.js` có mặt (không dùng timer thô). Listener nạp cuối và gọi `workflowSubtitleEditor.init()`
   ngay khi chạy. Script inline #4 (cuối trang) gán nhãn i18n vào khung tĩnh.
@@ -776,44 +775,44 @@ Trang riêng, mở qua `pages/subtitle-editor.html?song=<key mã hoá>` (`servic
 
 **State**
 
-30. `service/state.js`
-31. `service/state/subtitle-editor.js` — cần: `service/state.js` (AppState)
-32. `service/state/app-misc.js` — cần: `service/state.js` (AppState)
-33. `service/state/generic-drawer.js` — cần: `service/state.js` (AppState)
-34. `service/state/record/subtitle-editor.js` — cần: `service/state.js` (appState)
+32. `service/state.js`
+33. `service/state/subtitle-editor.js` — cần: `service/state.js` (AppState)
+34. `service/state/app-misc.js` — cần: `service/state.js` (AppState)
+35. `service/state/generic-drawer.js` — cần: `service/state.js` (AppState)
+36. `service/state/record/subtitle-editor.js` — cần: `service/state.js` (appState)
 
 **Service**
 
-35. `core/time-picker-modal.js`
-36. `event/bus.js`
-37. `service/db.js`
-38. `service/song-key-cipher.js`
-39. `service/task-manager.js`
-40. `core/loading-shield-util.js` — cần: `service/state.js` (appState), `service/task-manager.js` (taskManager), refs `loadingShield`/`loadingText` từ script inline #2
+37. `core/time-picker-modal.js`
+38. `event/bus.js`
+39. `service/db.js`
+40. `service/song-key-cipher.js`
+41. `service/task-manager.js`
+42. `core/loading-shield-util.js` — cần: `service/state.js` (appState), `service/task-manager.js` (taskManager), refs `loadingShield`/`loadingText` từ script inline #2
 
 **Core**
 
-41. `core/upload-validation.js`
-42. `core/subtitle/subtitles.js`
-43. `core/subtitle/subtitles-ui.js` — cần: `core/ui-theme/icon-svg-ui.js` (iconSvg)
-44. `core/subtitle/subtitle-karaoke.js`
-44a. `core/subtitle/subtitle-karaoke-drawer-ui.js` — MỚI 13/10/2026 (plan-event-bus-wiring đợt 6b-2: chữ vùng TỪ, núm kéo mốc của drawer Karaoke); không phụ thuộc
-45. `components/subtitle-karaoke-drawer.js` — cần lúc chạy: `core/modal-choice-ui.js` (escapeHtml), `components/generic-drawer.js` (buildDrawerHeaderHtml)
-45a. `components/subtitle-editor-modals.js` — MỚI 13/10/2026 (thân modal Split/Shift cho `modalChoice()`, đợt 6b-2); cần lúc chạy: `lang/lang.js` (t())
-46. `core/audio-segment.js`
-46a. `core/mp3-cut.js` — Cut MP3: frame-copy hoặc re-encode với bitrate lấy từ nguồn; cần lúc chạy: lamejs (CDN)
-47. `core/slider-panel-scroll.js`
+43. `core/upload-validation.js`
+44. `core/subtitle/subtitles.js`
+45. `core/subtitle/subtitles-ui.js` — cần: `core/ui-theme/icon-svg-ui.js` (iconSvg)
+46. `core/subtitle/subtitle-karaoke.js`
+46a. `core/subtitle/subtitle-karaoke-drawer-ui.js` — MỚI 13/10/2026 (plan-event-bus-wiring đợt 6b-2: chữ vùng TỪ, núm kéo mốc của drawer Karaoke); không phụ thuộc
+47. `components/subtitle-karaoke-drawer.js` — cần lúc chạy: `core/modal-choice-ui.js` (escapeHtml), `components/generic-drawer.js` (buildDrawerHeaderHtml)
+47a. `components/subtitle-editor-modals.js` — MỚI 13/10/2026 (thân modal Split/Shift cho `modalChoice()`, đợt 6b-2); cần lúc chạy: `lang/lang.js` (t())
+48. `core/audio-segment.js`
+48a. `core/mp3-cut.js` — Cut MP3: frame-copy hoặc re-encode với bitrate lấy từ nguồn; cần lúc chạy: lamejs (CDN)
+49. `core/slider-panel-scroll.js`
 
 **Cụm subtitleEditor**
 
-48. `event/workflow/generic-drawer-helpers.js`
-49. `event/workflow/subtitle-editor.js`
-50. `event/router/subtitle-editor.js` — cần: `event/bus.js` (eventBus)
-51. `event/listener/subtitle-editor.js` — cần: `event/workflow/subtitle-editor.js` (workflowSubtitleEditor), khối khai `genericDrawerHeader`/`genericDrawerBody` inline (ủy quyền drawer Karaoke)
+50. `event/workflow/generic-drawer-helpers.js`
+51. `event/workflow/subtitle-editor.js`
+52. `event/router/subtitle-editor.js` — cần: `event/bus.js` (eventBus)
+53. `event/listener/subtitle-editor.js` — cần: `event/workflow/subtitle-editor.js` (workflowSubtitleEditor), khối khai `genericDrawerHeader`/`genericDrawerBody` inline (ủy quyền drawer Karaoke)
 
 **Gán nhãn i18n**
 
-52. `(script inline #4)` — cần: `lang/lang.js` (t)
+54. `(script inline #4)` — cần: `lang/lang.js` (t)
 
 
 ## 4. `pages/video-editor.html`
