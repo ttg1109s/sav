@@ -62,6 +62,8 @@ const LANG_PATCH_SUBTITLE_EDITOR = {
     'subtitleEditor.cutMp3.newSongTitle': '{title} (cut)',
     'subtitleEditor.cutMp3.inserted': 'Added to your library as a new song.',
     'subtitleEditor.cutMp3.error': 'Could not cut this clip. Please try a shorter selection.',
+    'subtitleEditor.cutMp3.exporting': 'Exporting MP3…',
+    'subtitleEditor.cutMp3.saving': 'Saving MP3 to your library…',
     'subtitleEditor.btnPlaySelection.title': 'Play selection',
     'subtitleEditor.btnExportSrt': 'Export .srt',
     // MỚI (11/07/2026, yêu cầu Giang, mục 2) — nút cảnh báo góc trái trên khung waveform, mở bảng
