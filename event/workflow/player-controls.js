@@ -75,6 +75,7 @@ const REPEAT_ONE_RESTART_BY_MEDIA = {
     // Photo: đồng hồ ảnh không có sự kiện 'play' — tua về 0, bật lại đồng hồ nghe THẲNG (handleMediaEnded() vừa dừng) + chạy
     // lại Point Move từ đầu (event/workflow/photo-player.js).
     photo: () => {
+        workflowListenStats.bumpPlayCount('photo', appState.get('currentKey')); // Repeat One là một lượt phát ảnh mới
         workflowPhotoPlayer.seekClock(0);
         workflowPhotoPlayer.setPaused(false);
         workflowListenStats.startClock(); // event/workflow/listen-stats.js
@@ -471,6 +472,7 @@ const workflowPlayerControls = {
      * hold trước khi play (`_releaseHoldForVisiblePlay()`) -> 'play' cũng THẬT tới UI (icon, đồng hồ nghe, VBG,
      * auto-switch). Người dùng seek/đổi bài giữa chừng -> lệnh mới tự lo. */
     _restartSongForRepeatOne() {
+        workflowListenStats.bumpPlayCount('song', appState.get('currentKey')); // Repeat One là một lượt nghe mới
         this.runGatedSeek(audioPlayer, 0, true); // KHÔNG await — cổng tự phát lại
     },
 
