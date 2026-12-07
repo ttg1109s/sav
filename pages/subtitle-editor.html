@@ -178,7 +178,7 @@
     <script src="../lang/patch/patch-subtitle-settings.js?v=20261202nomig1"></script>
     <script src="../lang/patch/patch-settings-misc.js?v=20261006r4"></script>
     <script src="../lang/patch/patch-file-manager.js?v=20261016w15"></script>
-    <script src="../lang/patch/patch-subtitle-editor.js?v=20261020w22"></script>
+    <script src="../lang/patch/patch-subtitle-editor.js?v=20261207cutmp3"></script>
     <script src="../lang/patch/patch-video-preview.js?v=20260929cap1"></script>
     <script src="../lang/patch/patch-app-panel-nav.js?v=20261020w27"></script>
     <script src="../lang/lang.js?v=20260731v1"></script>
@@ -193,6 +193,13 @@
     <script src="../core/ui-theme/registry.js?v=20261014w8"></script>
     <script src="../core/ui-theme/apply-ui.js?v=20261014w8"></script>
 
+    <script src="../components/loading-shield.js?v=20261207cutmp3"></script>
+    <script>
+        // Subtitle Editor là trang con, không đi qua components/app-mount.js của index.html.
+        document.body.insertAdjacentHTML('beforeend', TPL_LOADING_SHIELD);
+        const loadingShield = document.getElementById('loading-shield');
+        const loadingText = document.getElementById('loading-text');
+    </script>
     <script src="../components/generic-drawer.js?v=20261012ev8"></script>
     <script>
         document.body.insertAdjacentHTML('beforeend', TPL_GENERIC_DRAWER);
@@ -215,6 +222,7 @@
     <script src="../service/db.js?v=20261202nomig19"></script>
     <script src="../service/song-key-cipher.js?v=20260710v1"></script>
     <script src="../service/task-manager.js?v=20261014w9"></script>
+    <script src="../core/loading-shield-util.js?v=20261019w17"></script>
 
     <script src="../core/upload-validation.js?v=20261020w18c"></script>
     <script src="../core/subtitle/subtitles.js?v=20261013ev12"></script>
@@ -224,11 +232,11 @@
     <script src="../components/subtitle-karaoke-drawer.js?v=20261013ev12"></script>
     <script src="../components/subtitle-editor-modals.js?v=20261013ev12"></script>
     <script src="../core/audio-segment.js?v=20261020w21"></script>
-    <script src="../core/mp3-cut.js?v=20261020w22"></script>
+    <script src="../core/mp3-cut.js?v=20261207cutmp3"></script>
     <script src="../core/slider-panel-scroll.js?v=20261013w7"></script>
 
     <script src="../event/workflow/generic-drawer-helpers.js?v=20261016w15"></script>
-    <script src="../event/workflow/subtitle-editor.js?v=20261020w22"></script>
+    <script src="../event/workflow/subtitle-editor.js?v=20261207cutmp3"></script>
     <script src="../event/router/subtitle-editor.js?v=20261013ev12"></script>
     <script src="../event/listener/subtitle-editor.js?v=20261013ev12"></script>
     <script>
