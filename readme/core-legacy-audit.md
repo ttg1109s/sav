@@ -216,11 +216,9 @@ _Đã dọn hết 19/10/2026 (plan-debt-domains đợt 16, 17a)._
 |---|---|---|---|---|---|---|
 | `core/custom-effect.js:368` | `getActiveEffectConfig` | appConfigViz.getAll() — Core tự đọc AppConfig | FAIL | Review (máy quét bỏ sót) | Không | Giữ lại ở đợt 3 (13/10/2026): cùng lý do dòng Rule 3a của hàm này — gỡ cùng đợt 23a |
 
-#### Rule 3d — wrapper thư viện ngoài chưa audit (1)
+#### Rule 3d — wrapper thư viện ngoài chưa audit (0)
 
-| Vị trí | Hàm | Mô tả | Trạng thái | Nguồn | Nợ cũ | Ghi chú |
-|---|---|---|---|---|---|---|
-| `core/mp3-cut.js:210` | `encodeMp3FromPcm16` | Core gọi thẳng lamejs (thư viện ngoài) — tự ghi lý do cô lập trong docstring, chưa được chỉ định/audit | FAIL | Review 20/10 | Không | Hướng: Giang audit chính thức (thành wrapper hợp lệ Rule 3d) hoặc đổi bộ mã hoá |
+Không còn mục tồn đọng. `core/mp3-cut.js::encodeMp3FromPcm16()` đã được audit chính thức và chuyển sang danh sách wrapper hợp lệ tại `core-function-conventions.md` Rule 3d (07/12/2026).
 
 #### Rule 4 — ghi state thiếu console.log (3)
 
