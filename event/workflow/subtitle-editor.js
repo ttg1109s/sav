@@ -586,6 +586,7 @@ const workflowSubtitleEditor = {
         a.href = url; a.download = `${appState.get('_record').tag?.title || appState.get('_songKey')}.srt`; a.click();
         // Trình duyệt có thể chỉ đọc Blob URL sau khi handler click kết thúc; revoke đồng bộ có thể làm hỏng tải.
         taskManager.once(() => URL.revokeObjectURL(url), 1000);
+        return { status: 'downloadStarted' }; // Shield chỉ bao phủ việc kích hoạt tải xuống, không theo dõi tiến trình tải của trình duyệt.
     },
 
     // ============================== Toolbar: vùng chọn ==============================
@@ -1610,15 +1611,31 @@ const workflowSubtitleEditor = {
         this._cutMp3Busy = true;
         setSubtitleToolButtonBusy(btnCutMp3, true); // core/subtitle/subtitles-ui.js
         try {
-            // Chờ trình duyệt vẽ xong trạng thái mờ nút trước việc nặng (giải mã/mã hoá chặn main thread).
-            await new Promise((resolve) => { taskManager.onceFrame(resolve, 2, 'subtitleCutMp3Paint'); });
-            const bytes = new Uint8Array(await (await rematerializeBlob(s._record.blob)).arrayBuffer()); // service/db.js
-            const index = indexMp3Frames(bytes); // core/mp3-cut.js — null = nguồn không phải MP3
-            const plan = resolveCutMp3Plan(index, this._cutFadeMs.in, this._cutFadeMs.out); // core/mp3-cut.js
-            const job = { bytes, index, sampleRate: plan.sampleRate, startSec: s._region.start, endSec: s._region.end, fadeInSec: plan.fadeInSec, fadeOutSec: plan.fadeOutSec };
-            const cut = await SUBTITLE_CUT_MP3_BY_METHOD[plan.method](job);
-            const fileName = buildCutMp3FileName(s._record.tag?.title || s._songKey, secToStr(s._region.start), secToStr(s._region.end)); // core/mp3-cut.js + core/subtitle/subtitles.js
-            await SUBTITLE_CUT_MP3_DELIVER_BY_TARGET[target](cut, fileName);
+            const shieldText = target === 'insert'
+                ? t('subtitleEditor.cutMp3.saving')
+                : t('subtitleEditor.cutMp3.exporting');
+            const shieldResult = await withLoadingShield(shieldText, async () => {
+                // Cho nút Cut và Loading Shield kịp vẽ trước việc nặng (giải mã/mã hoá chặn main thread).
+                await new Promise((resolve) => { taskManager.onceFrame(resolve, 2, 'subtitleCutMp3Paint'); });
+                const bytes = new Uint8Array(await (await rematerializeBlob(s._record.blob)).arrayBuffer()); // service/db.js
+                const index = indexMp3Frames(bytes); // core/mp3-cut.js — null = nguồn không phải MP3
+                const plan = resolveCutMp3Plan(index, this._cutFadeMs.in, this._cutFadeMs.out, bytes.length, s._record.duration); // core/mp3-cut.js
+                const job = {
+                    bytes, index, sampleRate: plan.sampleRate, bitrateKbps: plan.bitrateKbps,
+                    startSec: s._region.start, endSec: s._region.end,
+                    fadeInSec: plan.fadeInSec, fadeOutSec: plan.fadeOutSec,
+                };
+                const cut = await SUBTITLE_CUT_MP3_BY_METHOD[plan.method](job);
+                const fileName = buildCutMp3FileName(s._record.tag?.title || s._songKey, secToStr(s._region.start), secToStr(s._region.end)); // core/mp3-cut.js + core/subtitle/subtitles.js
+                const delivery = await SUBTITLE_CUT_MP3_DELIVER_BY_TARGET[target](cut, fileName);
+                return delivery || { status: 'downloadStarted' };
+            });
+            if (shieldResult === LOADING_SHIELD_BUSY) return;
+            if (shieldResult.status === 'invalidSize') {
+                await alertModal(tFormat('common.validate.generatedNotSaved', { reason: shieldResult.reason })); // core/modal-choice-ui.js
+            } else if (shieldResult.status === 'inserted') {
+                await alertModal(t('subtitleEditor.cutMp3.inserted')); // core/modal-choice-ui.js
+            }
         } catch (err) {
             console.error('[subtitle-editor] Cắt MP3 thất bại:', err);
             await alertModal(t('subtitleEditor.cutMp3.error')); // core/modal-choice-ui.js
@@ -1639,7 +1656,7 @@ const workflowSubtitleEditor = {
         const audioBuffer = await this._decodeBlobAudio(new Blob([job.bytes]), job.sampleRate);
         if (!audioBuffer) throw new Error('Không giải mã được file gốc để mã hoá MP3.');
         const pcm = sliceAudioBufferToPcm16(audioBuffer, job.startSec, job.endSec, job.fadeInSec, job.fadeOutSec); // core/mp3-cut.js
-        return { blob: new Blob(encodeMp3FromPcm16(pcm), { type: 'audio/mpeg' }), durationSec: pcm.durationSec }; // core/mp3-cut.js
+        return { blob: new Blob(encodeMp3FromPcm16(pcm, job.bitrateKbps), { type: 'audio/mpeg' }), durationSec: pcm.durationSec }; // core/mp3-cut.js
     },
 
     _downloadCutBlob(blob, fileName) {
@@ -1657,7 +1674,7 @@ const workflowSubtitleEditor = {
     async _insertCutBlobAsNewSong(blob, fileName, durationSec) {
         // Media do app tự tạo chịu cùng giới hạn dung lượng như upload (core/upload-validation.js, nạp ở subtitle-editor.html).
         const sizeCheck = validateMediaFileSize(blob); // core/upload-validation.js
-        if (!sizeCheck.valid) { await alertModal(tFormat('common.validate.generatedNotSaved', { reason: sizeCheck.reason })); return; }
+        if (!sizeCheck.valid) return { status: 'invalidSize', reason: sizeCheck.reason };
         const key = await resolveSongKey(fileName); // service/db.js
         const s = appState.get(['_record', '_songKey']);
         const sourceRecord = s._record;
@@ -1680,7 +1697,7 @@ const workflowSubtitleEditor = {
             addedAt: Date.now(),
         };
         await createMediaRecord('song', key, record); // service/db.js — ghi đủ 3 store
-        await alertModal(t('subtitleEditor.cutMp3.inserted')); // core/modal-choice-ui.js
+        return { status: 'inserted' };
     },
 
     // ============================== Toolbar: tool "Shift" ==============================
