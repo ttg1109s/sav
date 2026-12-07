@@ -33,6 +33,12 @@ const SUBTITLE_CUT_MP3_DELIVER_BY_TARGET = {
     insert: (cut, fileName) => workflowSubtitleEditor._insertCutBlobAsNewSong(cut.blob, fileName, cut.durationSec),
 };
 
+/** Workflow chọn cách lấy bitrate nguồn; Core chỉ nhận giá trị đã chuẩn bị. */
+const SUBTITLE_CUT_SOURCE_BITRATE_BY_IS_MP3 = {
+    true: (index) => index.averageBitrateKbps,
+    false: (index, byteLength, durationSec) => estimateSourceBitrateKbps(byteLength, durationSec),
+};
+
 /** Tiêu đề time picker theo đầu fade. */
 const SUBTITLE_CUT_FADE_TITLE_KEY = { in: 'subtitleEditor.cutMp3.fadeInTitle', out: 'subtitleEditor.cutMp3.fadeOutTitle' };
 /** Đầu fade bên kia (fade tối đa = vùng chọn trừ fade bên kia). */
@@ -586,7 +592,6 @@ const workflowSubtitleEditor = {
         a.href = url; a.download = `${appState.get('_record').tag?.title || appState.get('_songKey')}.srt`; a.click();
         // Trình duyệt có thể chỉ đọc Blob URL sau khi handler click kết thúc; revoke đồng bộ có thể làm hỏng tải.
         taskManager.once(() => URL.revokeObjectURL(url), 1000);
-        return { status: 'downloadStarted' }; // Shield chỉ bao phủ việc kích hoạt tải xuống, không theo dõi tiến trình tải của trình duyệt.
     },
 
     // ============================== Toolbar: vùng chọn ==============================
@@ -1619,7 +1624,8 @@ const workflowSubtitleEditor = {
                 await new Promise((resolve) => { taskManager.onceFrame(resolve, 2, 'subtitleCutMp3Paint'); });
                 const bytes = new Uint8Array(await (await rematerializeBlob(s._record.blob)).arrayBuffer()); // service/db.js
                 const index = indexMp3Frames(bytes); // core/mp3-cut.js — null = nguồn không phải MP3
-                const plan = resolveCutMp3Plan(index, this._cutFadeMs.in, this._cutFadeMs.out, bytes.length, s._record.duration); // core/mp3-cut.js
+                const sourceBitrateKbps = SUBTITLE_CUT_SOURCE_BITRATE_BY_IS_MP3[!!index](index, bytes.length, s._record.duration);
+                const plan = resolveCutMp3Plan(index, this._cutFadeMs.in, this._cutFadeMs.out, sourceBitrateKbps); // core/mp3-cut.js
                 const job = {
                     bytes, index, sampleRate: plan.sampleRate, bitrateKbps: plan.bitrateKbps,
                     startSec: s._region.start, endSec: s._region.end,
@@ -1665,6 +1671,7 @@ const workflowSubtitleEditor = {
         a.href = url; a.download = fileName; a.click();
         // Giữ URL đủ lâu để trình duyệt bắt đầu đọc Blob trước khi thu hồi.
         taskManager.once(() => URL.revokeObjectURL(url), 1000);
+        return { status: 'downloadStarted' }; // Chỉ xác nhận đã kích hoạt tải, không theo dõi tiến trình tải của trình duyệt.
     },
 
     /** "Chèn" — thêm đoạn vừa cắt vào thư viện như 1 bài hát mới, tách biệt khỏi bài gốc (record
