@@ -795,6 +795,7 @@ const workflowVideoPlayer = {
     /** Lặp 1 bài (hết video tự nhiên): cổng seek về 0 rồi CỔNG tự play() — cùng khuôn `_restartSongForRepeatOne()` (event/workflow/
      * player-controls.js). 'pause' lúc 'ended' là THẬT nên cổng thả hold trước khi play -> 'play' THẬT tới UI. */
     restartForRepeatOne() {
+        workflowListenStats.bumpPlayCount('video', appState.get('currentKey')); // Repeat One là một lượt xem mới
         workflowPlayerControls.runGatedSeek(bgVideoElement, 0, true, VIDEO_SEEK_VERIFY_TOLERANCE_SEC, this.seekGateHooks()); // KHÔNG await
     },
 
