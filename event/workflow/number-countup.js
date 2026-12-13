@@ -1,7 +1,7 @@
 /**
  * event/workflow/number-countup.js — MỚI (21/09/2026, Giang yêu cầu tách animation number của Game
  * thành thành phần dùng chung). Workflow DÙNG CHUNG: sở hữu VÒNG LẶP timer count-up (taskManager mode
- * 'interval' — CẤM setTimeout/setInterval thô, readme/task-manager-conventions.md) mà trước đây
+ * 'timeout' — CẤM setTimeout/setInterval thô, readme/task-manager-conventions.md) mà trước đây
  * `workflowGameplayEngine._startScoreCountUpAnimation()` tự viết riêng. Nơi gọi CHỈ truyền tên task +
  * số bước + callback vẽ 1 khung hình; phần TÍNH giá trị mỗi bước nằm ở `computeCountupValue()`
  * (core/number-countup.js) — nơi gọi tự gọi nó trong `onFrame` cho từng con số của mình.
