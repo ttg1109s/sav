@@ -25,7 +25,7 @@ const workflowNumberCountup = {
         let step = 0;
         taskManager.kill(taskName);
         taskManager.addNew(taskName, {
-            time: intervalMs || NUMBER_COUNTUP_DEFAULT_INTERVAL_MS, mode: 'interval', count: totalSteps,
+            time: intervalMs || NUMBER_COUNTUP_DEFAULT_INTERVAL_MS, mode: 'timeout', count: totalSteps,
             exe: () => {
                 step++;
                 onFrame(step, totalSteps);
