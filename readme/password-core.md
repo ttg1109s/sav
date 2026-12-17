@@ -158,5 +158,5 @@ Folder Browser → giữ tile Folder → **Đặt mật khẩu / Tắt mật kh�
 
 - Chỉ Folder đã được người dùng chủ động bật Password mới bị khóa; không tự áp dụng lên Folder cũ.
 - Chưa có recovery phrase, reset credential không cần secret, lockout/backoff hoặc audit log.
-- Đây là khóa truy cập ở tầng ứng dụng, không phải mã hóa Blob/media. Người có quyền sửa JavaScript hoặc IndexedDB vẫn có thể vượt qua client-side gate.
+- Đây là khóa truy cập ở tầng ứng dụng, không phải mã hóa Blob/media. Người có quyền sửa JavaScript hoặc IndexedDB vẫn có thể vượt qua client-side gate. Phiên timed gỡ Folder khỏi Playlist scope và Visual Background source; nó không thu hồi Blob URL đã được mở trong một Player đang phát.
 - Không có runtime/browser test trong lần cập nhật này; cần kiểm thử trên trình duyệt thật, đặc biệt iOS WebKit và luồng boot/chuyển Source.
