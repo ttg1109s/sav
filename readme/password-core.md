@@ -22,7 +22,6 @@ Bất biến thiết kế:
 | Pattern | `serializePatternSecret` | Biểu diễn Pattern ổn định trước khi đưa sang Credential Engine |
 | KDF | `validatePasswordKdf` | Chỉ chấp nhận PBKDF2-HMAC-SHA-256 từ 600.000 đến 2.000.000 vòng |
 | Credential | `buildPasswordCredentialRecord`, `validatePasswordCredentialRecord` | Tạo/kiểm tra cấu trúc credential version 1 |
-| Folder policy | `buildProtectedFolderState`, `buildUnprotectedFolderPatch` | Lưu snapshot Hidden/Read-only và tạo patch khôi phục |
 | Session | `normalizePasswordSessionPolicy`, `buildPasswordSession`, `isPasswordSessionValid`, `evaluatePasswordAccess` | Chính sách phiên và quyết định có cần xác thực |
 
 ## Quy ước dữ liệu
@@ -177,7 +176,7 @@ Workflow tiêu thụ (Folder / Playlist / App / Visual Background)
 - `every-open` không tạo session tái sử dụng. Grant chỉ chia sẻ quyền trong cùng thao tác đang chạy; thao tác mở tiếp theo vẫn yêu cầu xác thực.
 - Resource-specific metadata được đăng ký qua `registerResourceAdapter(type, getStatus)`. Folder adapter do Folder Browser đăng ký để báo tồn tại và cờ `passwordProtected`. Password helper không tự đọc Folder record.
 - Session hết hạn được phát qua Event Bus. Password Workflow chỉ phát tiếp thông báo cho các subscriber theo resource type; Playlist và Visual Background tự đăng ký xử lý trạng thái thuộc miền của chúng. Password không trực tiếp đổi Scope hay gỡ nguồn.
-- Folder Browser gọi `configure({type:'folder', id}, {protectionSnapshot})` và `revoke(resource)`. Việc tạo snapshot, đồng bộ Read-only và refresh Folder Browser thuộc Folder consumer. Store vẫn bảo đảm transaction credential + Folder flags nguyên tử.
+- Folder Browser gọi `configure({type:'folder', id}, {protectionSnapshot})` và `revoke(resource)`. Snapshot Hidden/Read-only được tạo bởi `core/file-manager/folder.js`; đồng bộ `appState` và refresh Folder Browser thuộc Folder consumer. Store vẫn bảo đảm transaction credential + Folder flags nguyên tử.
 - Prompt hiện tại được cô lập trong `core/password-prompt-ui.js` để có thể thay bằng modal SAV sau này mà không đổi hợp đồng nghiệp vụ. `components/password-methods.js` vẫn là component hiển thị tĩnh; không được coi là luồng nhập secret đang hoạt động.
 
 ### Ranh giới và bảo đảm

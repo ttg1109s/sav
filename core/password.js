@@ -169,27 +169,6 @@ function validatePasswordCredentialRecord(record) {
     };
 }
 
-/** Pure — tạo snapshot các cờ Folder trước khi bật bảo vệ; dùng để khôi phục chính xác khi tắt bảo vệ. */
-function buildProtectedFolderState(folderRecord) {
-    const folder = folderRecord && typeof folderRecord === 'object' ? folderRecord : {};
-    return {
-        protectionSnapshot: {
-            excludeFromMainPlaylist: folder.excludeFromMainPlaylist === true,
-            isReadOnly: folder.isReadOnly === true,
-        },
-        patch: { excludeFromMainPlaylist: true, isReadOnly: true },
-    };
-}
-
-/** Pure — tạo patch khôi phục cờ Folder từ snapshot đã lưu khi gỡ Password. */
-function buildUnprotectedFolderPatch(protectionSnapshot) {
-    const snapshot = protectionSnapshot && typeof protectionSnapshot === 'object' ? protectionSnapshot : {};
-    return {
-        excludeFromMainPlaylist: snapshot.excludeFromMainPlaylist === true,
-        isReadOnly: snapshot.isReadOnly === true,
-    };
-}
-
 /** Pure — chuẩn hoá session policy; timeout chỉ áp dụng cho mode timed. */
 function normalizePasswordSessionPolicy(policy) {
     const value = policy && typeof policy === 'object' ? policy : {};

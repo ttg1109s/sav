@@ -254,7 +254,7 @@ const workflowFileManagerFolderBrowser = {
     async enablePasswordProtection(folderId) {
         const folderRecord = await getFolderRecord(folderId); // service/db.js
         if (!folderRecord) return;
-        const protectedState = buildProtectedFolderState(folderRecord); // core/password.js
+        const protectedState = buildFolderPasswordProtectionState(folderRecord); // core/password.js
         const result = await workflowPassword.configure(
             { type: 'folder', id: folderId },
             { protectionSnapshot: protectedState.protectionSnapshot }

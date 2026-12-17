@@ -81,6 +81,27 @@ function pickNonEmptyFolders(folders, folderMaps) {
     return folders.filter((_, i) => folderMaps[i] && folderMaps[i].list.some((k) => k != null));
 }
 
+/** Pure — snapshot chính sách Folder trước khi Password ép Hidden + Read-only. */
+function buildFolderPasswordProtectionState(folderRecord) {
+    const folder = folderRecord && typeof folderRecord === 'object' ? folderRecord : {};
+    return {
+        protectionSnapshot: {
+            excludeFromMainPlaylist: folder.excludeFromMainPlaylist === true,
+            isReadOnly: folder.isReadOnly === true,
+        },
+        patch: { excludeFromMainPlaylist: true, isReadOnly: true },
+    };
+}
+
+/** Pure — patch khôi phục cờ Folder từ snapshot khi miền Folder gỡ Password. */
+function buildFolderPasswordRestorationPatch(protectionSnapshot) {
+    const snapshot = protectionSnapshot && typeof protectionSnapshot === 'object' ? protectionSnapshot : {};
+    return {
+        excludeFromMainPlaylist: snapshot.excludeFromMainPlaylist === true,
+        isReadOnly: snapshot.isReadOnly === true,
+    };
+}
+
 /** Pure — tổng dung lượng Blob chính của các record (record null / thiếu blob tính 0). */
 function sumFolderRecordBytes(records) {
     return records.reduce((sum, record) => sum + (record && record.blob ? record.blob.size : 0), 0);
