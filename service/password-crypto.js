@@ -9,7 +9,7 @@
  *
  * API:
  *   createPasswordVerifier({ method, secret, patternGridSize, kdf? })
- *   verifyPasswordSecret({ record, secret })
+ *   verifyPasswordSecret({ record, resource, secret })
  *
  * Kết quả chỉ chứa salt/verifier và metadata; caller phải đưa record qua
  * core/password.js rồi lưu bằng Password Store ở giai đoạn persistence.
@@ -136,15 +136,26 @@ async function createPasswordVerifier(input) {
 
 /**
  * Xác minh secret với record đã đọc từ Password Store.
- * Không tin record đầu vào: kiểm tra version, method, KDF và độ dài salt/verifier.
+ * Không tin record đầu vào: kiểm tra resource binding, version, method, KDF và độ dài salt/verifier.
  */
 async function verifyPasswordSecret(input) {
     const value = input && typeof input === 'object' ? input : {};
     const record = value.record && typeof value.record === 'object' ? value.record : {};
+    const expectedResource = value.resource && typeof value.resource === 'object' ? value.resource : {};
+    const storedResource = record.resource && typeof record.resource === 'object' ? record.resource : {};
+    const expectedType = typeof expectedResource.type === 'string' ? expectedResource.type.trim().toLowerCase() : '';
+    const expectedId = typeof expectedResource.id === 'string' ? expectedResource.id.trim() : '';
+    const storedType = typeof storedResource.type === 'string' ? storedResource.type.trim().toLowerCase() : '';
+    const storedId = typeof storedResource.id === 'string' ? storedResource.id.trim() : '';
     if (record.schemaVersion !== 1) return _passwordCryptoResultError('unsupportedCredentialSchema');
+    if (!['folder', 'playlist', 'app'].includes(storedType) || !storedId) return _passwordCryptoResultError('invalidCredentialResource');
+    if (!expectedType || !expectedId || expectedType !== storedType || expectedId !== storedId) {
+        return _passwordCryptoResultError('credentialResourceMismatch');
+    }
     if (!['password', 'pin', 'pattern'].includes(record.method)) return _passwordCryptoResultError('unsupportedCredentialMethod');
     const normalized = _passwordCryptoNormalizeSecret(record.method, value.secret, record.patternGridSize);
     if (!normalized.valid) return _passwordCryptoResultError(normalized.error);
+    if (!record.kdf || typeof record.kdf !== 'object') return _passwordCryptoResultError('unsupportedOrWeakKdf');
     const kdf = _passwordCryptoNormalizeKdf(record.kdf);
     if (!kdf) return _passwordCryptoResultError('unsupportedOrWeakKdf');
     const salt = _passwordCryptoDecodeBase64Url(record.salt);
