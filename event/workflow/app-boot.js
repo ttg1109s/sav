@@ -125,7 +125,10 @@ const workflowAppBoot = {
             await workflowPlaylistScope.applyAllSongsScope(mediaSource, BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource]());
             return;
         }
-        await workflowPlaylistScope.applyRememberedScope(folderId, mediaSource, BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource]()); // event/workflow/playlist-scope.js
+        const applied = await workflowPlaylistScope.applyRememberedScope(folderId, mediaSource, BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource]()); // event/workflow/playlist-scope.js
+        if (applied && applied.status === 'locked') {
+            await workflowPlaylistScope.applyAllSongsScope(mediaSource, BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource]());
+        }
     },
 
     /** Tiến trình "x/y bài" lúc boot: lớp loading Playlist hiện ở lần báo đầu tiên (thư viện/folder rỗng thì không bao giờ hiện),
