@@ -349,6 +349,7 @@ của group.
 131. `service/blob-url.js`
 132. `service/song-key-cipher.js`
 133. `core/file-manager/folder.js`
+133a. `core/password.js` — Password Core thuần; không phụ thuộc UI/Workflow/DB/Event Bus.
 134. `core/file-manager/folder-picker-ui.js`
 135. `core/pagination.js`
 136. `core/pagination-ui.js`
