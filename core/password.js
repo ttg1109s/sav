@@ -44,7 +44,8 @@ function validatePasswordResource(resource) {
 /** Pure — password giữ nguyên ký tự người dùng nhập; chỉ từ chối rỗng/toàn khoảng trắng và quá dài. */
 function validatePasswordSecret(secret) {
     const errors = [];
-    if (typeof secret !== 'string' || secret.length === 0 || secret.trim().length === 0) errors.push('emptySecret');
+    if (typeof secret !== 'string' || secret.trim().length === 0) errors.push('emptySecret');
+    if (typeof secret === 'string' && secret.length > 0 && secret.length < 8) errors.push('secretTooShort');
     if (typeof secret === 'string' && secret.length > 1024) errors.push('secretTooLong');
     return { valid: errors.length === 0, errors };
 }
@@ -110,8 +111,8 @@ function buildPasswordCredentialRecord(input) {
     if (!resourceId) errors.push('missingResourceId');
     if (!kdfValid) errors.push('unsupportedOrWeakKdf');
     if (!PASSWORD_CORE_METHODS.includes(value.method)) errors.push('unsupportedCredentialMethod');
-    if (typeof value.salt !== 'string' || value.salt.length < 16) errors.push('invalidSalt');
-    if (typeof value.verifier !== 'string' || value.verifier.length < 32) errors.push('invalidVerifier');
+    if (typeof value.salt !== 'string' || value.salt.length < 22) errors.push('invalidSalt');
+    if (typeof value.verifier !== 'string' || value.verifier.length < 43) errors.push('invalidVerifier');
     if (!Number.isFinite(value.createdAt) || value.createdAt < 0) errors.push('invalidCreatedAt');
     const patternGridSize = value.method === 'pattern' ? value.patternGridSize : null;
     if (value.method === 'pattern' && !PASSWORD_CORE_PATTERN_GRID_SIZES.includes(patternGridSize)) errors.push('invalidPatternGridSize');
