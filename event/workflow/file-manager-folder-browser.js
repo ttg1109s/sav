@@ -261,6 +261,7 @@ const workflowFileManagerFolderBrowser = {
     /** 'fileManagerFolderBrowser.properties.readOnly.change'. */
     async changeReadOnlyFromProperties(folderId, mediaType, enabled) {
         const result = await workflowFolder.writeSetting(folderId, 'readOnly', enabled); // event/workflow/folder.js
+        if (result.status === 'passwordProtected') await alertModal('Không thể đổi Read-only khi Folder đang được bảo vệ bằng mật khẩu.');
         if (result.status !== 'ok') return result;
         this._syncActiveFolderReadOnly(folderId, mediaType, enabled);
         return result;
@@ -269,6 +270,7 @@ const workflowFileManagerFolderBrowser = {
     /** 'fileManagerFolderBrowser.properties.hidden.change' — view "Tất cả" đang hiện thì nạp lại ngay. */
     async changeHiddenFromProperties(folderId, mediaType, enabled) {
         const result = await workflowFolder.writeSetting(folderId, 'hidden', enabled); // event/workflow/folder.js
+        if (result.status === 'passwordProtected') await alertModal('Không thể đổi Hidden khi Folder đang được bảo vệ bằng mật khẩu.');
         if (result.status !== 'ok') return result;
         await this._reloadAllViewIfShowing(mediaType);
         return result;
