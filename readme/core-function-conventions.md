@@ -592,7 +592,7 @@ Logical Folder mutations are not implemented as independent `idbKeyval.set()` ca
 - Rename: duplicate-name validation and record update share one `folders` transaction.
 - Settings: patch only an existing record in a transaction; a concurrent delete cannot resurrect the record.
 - Add/remove membership: media `meta.folder` and `folder_song` map are updated together; keys are deduplicated and stale positions repaired.
-- Delete folder: validates type/existence, scans the matching media metadata store to remove references (including stale references absent from `folder_song`), and deletes map/record/index/tombstone atomically.
+- Delete folder: validates type/existence and rejects `isReadOnly === true` inside the same transaction before any cleanup; otherwise scans the matching media metadata store to remove references (including stale references absent from `folder_song`), and deletes map/record/index/tombstone atomically.
 - Delete media: scans only folders of the matching media type and tombstones matching keys in the same transaction as the media-store delete; this prevents cross-type key collisions from deleting unrelated membership.
 - Clear library: media stores and folder maps for the matching type are cleared in one transaction; folder records/settings remain.
 
