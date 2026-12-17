@@ -237,6 +237,8 @@ const workflowFileManagerFolderBrowser = {
         const folderRecord = await getFolderRecord(folderId); // service/db.js
         if (!folderRecord) return; // guard: folder vừa bị xoá
         if (!(await workflowPassword.ensureFolderAccess(folderId, { preflight: true }))) return;
+        // Consume the one-shot preflight for every-open policy before reading Folder media metadata.
+        if (!(await workflowPassword.ensureFolderAccess(folderId))) return;
         await this._showFolderProperties(folderId, folderRecord);
     },
 
