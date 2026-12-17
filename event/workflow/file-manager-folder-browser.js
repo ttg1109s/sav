@@ -128,6 +128,7 @@ const workflowFileManagerFolderBrowser = {
             workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
         });
         if (shieldResult === LOADING_SHIELD_BUSY) return;
+        if (shieldResult && shieldResult.status === 'locked') return;
         this.closeBrowser();
     },
 
