@@ -589,7 +589,18 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                 request.onsuccess = () => {
                     const folder = request.result;
                     if (!folder) return;
-                    const snapshot = credential && credential.protectionSnapshot;
+                    if (folder.passwordProtected === true) {
+                        result.status = 'alreadyProtected';
+                        return;
+                    }
+                    if (!credential || credential.schemaVersion !== 1
+                        || !credential.resource || credential.resource.type !== 'folder'
+                        || credential.resource.id !== folderId) {
+                        result.status = 'invalidCredential';
+                        tx.abort();
+                        return;
+                    }
+                    const snapshot = credential.protectionSnapshot;
                     if (!snapshot || typeof snapshot !== 'object') {
                         result.status = 'invalidSnapshot';
                         tx.abort();
@@ -624,7 +635,13 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                 const finish = () => {
                     if (!folderReady || !credentialReady) return;
                     if (!folder) { result.status = 'notFound'; return; }
-                    if (!credential || !credential.protectionSnapshot) { result.status = 'notProtected'; return; }
+                    if (!credential) { result.status = 'notProtected'; return; }
+                    if (credential.schemaVersion !== 1 || !credential.resource
+                        || credential.resource.type !== 'folder' || credential.resource.id !== folderId) {
+                        result.status = 'invalidCredential';
+                        return;
+                    }
+                    if (!credential.protectionSnapshot) { result.status = 'invalidSnapshot'; return; }
                     const snapshot = credential.protectionSnapshot;
                     const nextFolder = {
                         ...folder,
