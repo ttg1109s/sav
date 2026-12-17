@@ -8,6 +8,10 @@ const workflowPassword = {
         return getStoredPasswordCredential({ type: 'folder', id: folderId });
     },
 
+    cancelPreflight(folderId) {
+        this._oneShotAuthorizations.delete('folder:' + folderId);
+    },
+
     _parsePatternInput(raw, gridSize) {
         if (typeof raw !== 'string') return null;
         const parts = raw.trim().split(/[\\s,;]+/).filter(Boolean);
