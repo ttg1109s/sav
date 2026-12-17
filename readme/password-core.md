@@ -82,3 +82,45 @@ Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy
 3. **Session Manager** — RAM-only session, timeout, clear-on-close/reload/background policy.
 4. **Access Policy / Workflow Adapter** — kiểm tra trước khi nạp dữ liệu Folder, khôi phục boot hoặc đổi Source; chưa được triển khai trong commit này.
 5. **UI và Event Bus** — chỉ bắt đầu sau khi API domain và các chính sách nghiệp vụ được duyệt.
+
+
+## Giai đoạn 2 — Credential Engine
+
+`service/password-crypto.js` hiện thực phần mật mã, tách khỏi domain thuần:
+
+- `createPasswordVerifier({ method, secret, patternGridSize, kdf? })`: xác thực định dạng secret, sinh salt 16 byte bằng `crypto.getRandomValues()`, dẫn xuất verifier 32 byte bằng PBKDF2-HMAC-SHA-256.
+- `verifyPasswordSecret({ record, secret })`: kiểm tra schema/method/KDF, dẫn xuất lại verifier từ salt trong record và so sánh toàn bộ byte, không dừng ở byte sai đầu tiên.
+- Salt và verifier được mã hoá Base64URL để tương thích record schema 1.
+- Chỉ chấp nhận PBKDF2/SHA-256 với tối thiểu 600.000 và tối đa 2.000.000 vòng. Không có fallback hash yếu nếu Web Crypto hoặc secure context không khả dụng.
+- Lỗi trả về mã ổn định như `insecureContext`, `webCryptoUnavailable`, `unsupportedOrWeakKdf`; secret không được đưa vào kết quả hay log.
+
+Ví dụ luồng gọi ở tầng Workflow (chưa được triển khai ở giai đoạn này):
+
+```js
+const generated = await createPasswordVerifier({
+    method: 'password',
+    secret: enteredPassword,
+});
+if (!generated.valid) throw new Error(generated.error);
+
+const built = buildPasswordCredentialRecord({
+    resource,
+    method: generated.method,
+    kdf: generated.kdf,
+    salt: generated.salt,
+    verifier: generated.verifier,
+    createdAt: Date.now(),
+});
+if (!built.valid) throw new Error(built.errors.join(','));
+```
+
+Xác minh:
+
+```js
+const result = await verifyPasswordSecret({ record, secret: enteredPassword });
+if (result.valid && result.authenticated) {
+    // Chỉ lúc này Workflow mới được tạo session.
+}
+```
+
+**Ranh giới bảo mật:** verifier giúp kiểm tra secret mà không lưu plaintext; nó KHÔNG mã hoá media/metadata và không ngăn người có quyền DevTools sửa JavaScript hoặc IndexedDB. Không ghi secret, verifier, salt hay thông tin xác thực vào console. Chưa có lockout/backoff, Password Store, session manager hoặc tích hợp access gate.
