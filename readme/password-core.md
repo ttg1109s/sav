@@ -123,3 +123,38 @@ if (result.valid && result.authenticated) {
 ```
 
 **Ranh giới bảo mật:** verifier giúp kiểm tra secret mà không lưu plaintext; nó KHÔNG mã hoá media/metadata và không ngăn người có quyền DevTools sửa JavaScript hoặc IndexedDB. Không ghi secret, verifier, salt hay thông tin xác thực vào console. Chưa có lockout/backoff, Password Store, session manager hoặc tích hợp access gate.
+
+
+## Giai đoạn 3 — Store, Session, Access Gate và thao tác Folder
+
+### Password Store
+
+- Dùng store `meta` hiện có với key `passwordCredential:<type>:<id>`; không cần nâng `DB_VERSION` hoặc migration object store.
+- Credential record không chứa secret gốc. Folder credential chứa thêm `protectionSnapshot` và `sessionPolicy`.
+- Bật Password cho Folder ghi credential + ép `excludeFromMainPlaylist=true`, `isReadOnly=true`, `passwordProtected=true` trong một transaction `folders + meta`.
+- Tắt Password xác minh credential trước, sau đó khôi phục hai cờ từ snapshot và xóa credential trong cùng transaction.
+- `updateFolderRecordAtomic()` giữ hai cờ Hidden/Read-only ở trạng thái true khi Folder vẫn có `passwordProtected=true`.
+
+### Session Manager
+
+- Session chỉ ở RAM, khóa theo `resource type + ID`; không ghi vào IndexedDB.
+- Hỗ trợ `until-close`, `timed` và `every-open`; timeout được kiểm tra theo thời gian hiện tại khi truy cập.
+- Reload/đóng tab làm mất RAM session. Không có chức năng khôi phục session từ storage.
+
+### Access Gate
+
+- Folder Browser xác thực trước khi lưu scope và trước khi nạp Playlist cache.
+- Chuyển Source xác thực Folder được nhớ trước khi thay đổi Source; hủy xác thực thì Source hiện tại không đổi.
+- Boot xác thực Folder được nhớ trước khi khôi phục cache. Nếu hủy, app hiển thị scope toàn thư viện (Hidden Folder vẫn bị loại khỏi danh sách chính) và giữ ID Folder đã nhớ trong metadata để lần boot sau hỏi lại.
+- Gate được đặt ngay đầu `applyFolderScope()`, trước `loadPlaylistCacheForSource()`; đây là điểm bảo vệ quan trọng nhất chống nạp cache trước xác thực.
+
+### UI hiện có
+
+Folder Browser → giữ tile Folder → **Đặt mật khẩu / Tắt mật khẩu**. Giao diện hiện dùng hộp thoại prompt/confirm của trình duyệt; hỗ trợ password, PIN, Pattern (nhập thứ tự ô 1-based, phân cách bằng dấu phẩy), lưới Pattern 3×3 hoặc 9×9 và ba chính sách session. Đây là UI chức năng tối thiểu, chưa phải modal thiết kế riêng theo SAV.
+
+### Giới hạn còn lại
+
+- Chỉ Folder đã được người dùng chủ động bật Password mới bị khóa; không tự áp dụng lên Folder cũ.
+- Chưa có recovery phrase, reset credential không cần secret, lockout/backoff hoặc audit log.
+- Đây là khóa truy cập ở tầng ứng dụng, không phải mã hóa Blob/media. Người có quyền sửa JavaScript hoặc IndexedDB vẫn có thể vượt qua client-side gate.
+- Không có runtime/browser test trong lần cập nhật này; cần kiểm thử trên trình duyệt thật, đặc biệt iOS WebKit và luồng boot/chuyển Source.
