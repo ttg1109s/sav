@@ -154,6 +154,24 @@ const workflowPassword = {
         await workflowFileManagerFolderBrowser.openList();
     },
 
+    async handleSessionExpired(resource) {
+        const normalized = normalizePasswordResource(resource);
+        if (normalized.type !== 'folder') return;
+        const folder = await getFolderRecord(normalized.id);
+        if (!folder) return;
+        const mediaType = folder.type || 'song';
+        const state = appState.get(['activeMediaSource', 'activePlayListFolder']);
+        if (state.activeMediaSource !== mediaType || state.activePlayListFolder[mediaType] !== normalized.id) return;
+        const result = await withLoadingShield('Đang khóa thư mục hết hạn phiên...', async () => {
+            await workflowPlaylistScope.applyAllSongsScope(mediaType);
+        });
+        if (result === LOADING_SHIELD_BUSY) {
+            taskManager.once(() => this.handleSessionExpired(normalized), 1000, 'passwordSessionExpiryRetry');
+            return;
+        }
+        await alertModal('Phiên mở thư mục đã hết hạn. Thư mục đã được khóa lại.');
+    },
+
     async disableFolderPassword(folderId) {
         const credential = await this._readCredential(folderId);
         if (!credential) {
