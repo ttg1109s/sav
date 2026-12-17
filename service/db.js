@@ -404,6 +404,9 @@
                     const record = folderReq.result;
                     if (!record) { result.status = 'notFound'; return; }
                     if ((record.type) !== type) { result.status = 'typeMismatch'; return; }
+                    // Read-only is an invariant of the Folder record: enforce it in the same write transaction
+                    // so stale UI state or any alternate caller cannot delete a protected Folder.
+                    if (record.isReadOnly === true) { result.status = 'readOnly'; return; }
                     // Scan metadata store inside the same transaction. This also repairs references that
                     // were missing from folder_song due to earlier partial failures.
                     const cursorReq = media.openCursor();
