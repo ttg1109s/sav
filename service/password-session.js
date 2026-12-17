@@ -6,7 +6,7 @@ const passwordSessionManager = (() => {
     const sessions = new Map();
     if (typeof window !== 'undefined') {
         // A page restored from the back-forward cache must not revive an old authenticated session.
-        window.addEventListener('pagehide', () => sessions.clear(), { once: true });
+        window.addEventListener('pagehide', () => sessions.clear());
     }
 
     function key(resource) {
