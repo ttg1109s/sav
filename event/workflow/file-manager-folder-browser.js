@@ -119,17 +119,22 @@ const workflowFileManagerFolderBrowser = {
     /** 'fileManagerFolderBrowser.list.tile.tap' — áp Scope folder này ngay rồi đóng Drawer. @param {string} folderId */
     async applyFolderFromTile(folderId) {
         const mediaType = appState.get('activeMediaSource');
-        const shieldResult = await withLoadingShield(t('common.loading.generic'), async () => { // core/loading-shield-util.js
-            if (!(await workflowPassword.ensureFolderAccess(folderId, { preflight: true }))) return { status: 'locked' };
-            const applied = await workflowPlaylistScope.applyFolderScope(folderId, mediaType);
-            if (applied && applied.status === 'locked') return applied;
-            await workflowPlaylistScope.persistScopeChoice(folderId, mediaType);
-            // Quy tắc A: folder có media đang phát -> cuộn tới nó, không -> về đầu.
-            workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
-        });
-        if (shieldResult === LOADING_SHIELD_BUSY) return;
-        if (shieldResult && shieldResult.status === 'locked') return;
-        this.closeBrowser();
+        const access = await workflowPassword.requestAccess({ type: 'folder', id: folderId });
+        if (!access.authorized) return;
+        try {
+            const shieldResult = await withLoadingShield(t('common.loading.generic'), async () => { // core/loading-shield-util.js
+                const applied = await workflowPlaylistScope.applyFolderScope(folderId, mediaType, null, { authorization: access.authorization });
+                if (applied && applied.status === 'locked') return applied;
+                await workflowPlaylistScope.persistScopeChoice(folderId, mediaType);
+                // Quy tắc A: folder có media đang phát -> cuộn tới nó, không -> về đầu.
+                workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
+            });
+            if (shieldResult === LOADING_SHIELD_BUSY) return;
+            if (shieldResult && shieldResult.status === 'locked') return;
+            this.closeBrowser();
+        } finally {
+            workflowPassword.releaseAuthorization(access);
+        }
     },
 
     // ============================== Long-press — dropdown ==============================
@@ -145,7 +150,7 @@ const workflowFileManagerFolderBrowser = {
         const isPasswordProtected = folderRecord.passwordProtected === true;
         const items = [
             { visible: !folderRecord.isReadOnly, icon: FOLDER_ICON_RENAME, name: t('fileManager.song.folderDetail.renameTitle'), callback: send('rename') },
-            { visible: true, icon: FOLDER_ICON_PROPERTIES, name: isPasswordProtected ? t('password.action.disable') : t('password.action.enable'), callback: () => eventBus.send({ router: 'password', type: isPasswordProtected ? 'password.folder.disable.click' : 'password.folder.enable.click', payload: { folderId } }) },
+            { visible: true, icon: FOLDER_ICON_PROPERTIES, name: isPasswordProtected ? t('password.action.disable') : t('password.action.enable'), callback: () => eventBus.send({ router: 'fileManagerFolderBrowser', type: isPasswordProtected ? 'fileManagerFolderBrowser.tileMenu.password.disable.click' : 'fileManagerFolderBrowser.tileMenu.password.enable.click', payload: { folderId } }) },
             { visible: !isActiveFolder && !folderRecord.isReadOnly, icon: FOLDER_ICON_DELETE, name: t('fileManager.song.btnDeleteFolder'), destructive: true, callback: send('delete') },
             { visible: true, icon: FOLDER_ICON_FILTER, name: t('fileManager.folderBrowser.tileMenu.filterSettings'), callback: send('filter') },
             { visible: true, icon: FOLDER_ICON_PROPERTIES, name: t('fileManager.folderBrowser.tileMenu.properties'), callback: send('properties') }, // luôn cuối
@@ -236,10 +241,46 @@ const workflowFileManagerFolderBrowser = {
     async propertiesFromTileMenu(folderId) {
         const folderRecord = await getFolderRecord(folderId); // service/db.js
         if (!folderRecord) return; // guard: folder vừa bị xoá
-        if (!(await workflowPassword.ensureFolderAccess(folderId, { preflight: true }))) return;
-        // Consume the one-shot preflight for every-open policy before reading Folder media metadata.
-        if (!(await workflowPassword.ensureFolderAccess(folderId))) return;
-        await this._showFolderProperties(folderId, folderRecord);
+        const access = await workflowPassword.requestAccess({ type: 'folder', id: folderId });
+        if (!access.authorized) return;
+        try {
+            await this._showFolderProperties(folderId, folderRecord);
+        } finally {
+            workflowPassword.releaseAuthorization(access);
+        }
+    },
+
+    /** Folder Browser là miền tiêu thụ: giữ snapshot/flags của Folder ở đây, Password helper chỉ quản lý credential. */
+    async enablePasswordProtection(folderId) {
+        const folderRecord = await getFolderRecord(folderId); // service/db.js
+        if (!folderRecord) return;
+        const protectedState = buildProtectedFolderState(folderRecord); // core/password.js
+        const result = await workflowPassword.configure(
+            { type: 'folder', id: folderId },
+            { protectionSnapshot: protectedState.protectionSnapshot }
+        );
+        if (result.status !== 'ok') return result;
+        const mediaType = folderRecord.type || 'song';
+        if (appState.get('activePlayListFolder')[mediaType] === folderId) {
+            appState.set('isActiveFolderReadOnly', true);
+        }
+        await passwordPromptUI.showMessage('password.success.protectionEnabled');
+        await this.openList();
+        return result;
+    },
+
+    /** Xác minh/gỡ credential do Password helper; Folder Browser chịu trách nhiệm đồng bộ cờ Folder và UI. */
+    async disablePasswordProtection(folderId) {
+        const result = await workflowPassword.revoke({ type: 'folder', id: folderId });
+        if (result.status !== 'ok') return result;
+        const folder = result.folder;
+        const mediaType = folder && folder.type || 'song';
+        if (appState.get('activePlayListFolder')[mediaType] === folderId) {
+            appState.set('isActiveFolderReadOnly', !!(folder && folder.isReadOnly));
+        }
+        await passwordPromptUI.showMessage('password.success.protectionDisabled');
+        await this.openList();
+        return result;
     },
 
     /** Modal Thuộc tính kiểu Windows: Contains/Size + 3 checkbox (áp ngay khi tick, qua Router) + nút Tải xuống (ẩn nếu rỗng). */
@@ -317,9 +358,14 @@ const workflowFileManagerFolderBrowser = {
 
     /** Tải toàn bộ item của folder thành .zip — dùng chung luồng của Storage Management. */
     async _downloadFolderZip(folderId, folderName, mediaType, keys) {
-        if (!(await workflowPassword.ensureFolderAccess(folderId))) return;
-        const result = await workflowFileManagerStorage.zipAndDownloadOrFallback(mediaType, keys, `${folderName}.zip`); // event/workflow/file-manager-storage.js
-        await this._alertZipError(result);
+        const access = await workflowPassword.requestAccess({ type: 'folder', id: folderId });
+        if (!access.authorized) return;
+        try {
+            const result = await workflowFileManagerStorage.zipAndDownloadOrFallback(mediaType, keys, `${folderName}.zip`); // event/workflow/file-manager-storage.js
+            await this._alertZipError(result);
+        } finally {
+            workflowPassword.releaseAuthorization(access);
+        }
     },
 
     async _alertZipError(result) {
@@ -388,3 +434,9 @@ const workflowFileManagerFolderBrowser = {
         workflowFilterRuleEdit.openTimePicker(draft, field, prop, (seconds) => workflowFilterRuleEdit.applyFieldChange(draft, field, prop, String(seconds))); // event/workflow/filter-rule-edit.js
     },
 };
+
+// Folder domain adapter: resource existence/protection metadata stays with the Folder consumer.
+workflowPassword.registerResourceAdapter('folder', async (resource) => {
+    const folder = await getFolderRecord(resource.id); // service/db.js
+    return { exists: !!folder, protected: !!(folder && folder.passwordProtected === true) };
+});

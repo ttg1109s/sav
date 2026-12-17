@@ -63,6 +63,12 @@ const routerFileManagerFolderBrowser = (() => {
             case 'fileManagerFolderBrowser.tileMenu.properties.click':
                 workflowFileManagerFolderBrowser.propertiesFromTileMenu(msg.payload.folderId);
                 break;
+            case 'fileManagerFolderBrowser.tileMenu.password.enable.click':
+                workflowFileManagerFolderBrowser.enablePasswordProtection(msg.payload.folderId);
+                break;
+            case 'fileManagerFolderBrowser.tileMenu.password.disable.click':
+                workflowFileManagerFolderBrowser.disablePasswordProtection(msg.payload.folderId);
+                break;
 
             // ===================== Modal Thuộc tính — 3 checkbox =====================
             case 'fileManagerFolderBrowser.properties.readOnly.change': {

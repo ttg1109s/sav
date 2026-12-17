@@ -1,18 +1,12 @@
 /**
- * event/router/password.js — Router Password; nhận yêu cầu quản lý bảo vệ Folder.
+ * event/router/password.js — Router Password chỉ chuyển tiếp sự kiện vòng đời Password dùng chung.
+ * Các thao tác cấu hình/tắt bảo vệ được khởi phát từ miền tiêu thụ và gọi workflowPassword trực tiếp.
  */
 const routerPassword = {
     handle(msg) {
         switch (msg.type) {
-            case 'password.folder.enable.click':
-                workflowPassword.enableFolderPassword(msg.payload.folderId);
-                break;
-            case 'password.folder.disable.click':
-                workflowPassword.disableFolderPassword(msg.payload.folderId);
-                break;
             case 'password.session.expired':
-                workflowPassword.handleSessionExpired(msg.payload.resource);
-                break;
+                return workflowPassword.notifySessionExpired(msg.payload.resource);
             default:
                 console.warn('[router:password] Message không được hỗ trợ:', msg.type);
         }

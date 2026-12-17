@@ -1,137 +1,156 @@
 /**
- * event/workflow/password.js — điều phối bật/tắt/xác thực Password cho Folder.
- * UI hiện dùng hộp thoại prompt của trình duyệt; secret chỉ tồn tại trong stack của thao tác.
+ * event/workflow/password.js — Password helper dùng chung cho mọi resource.
+ *
+ * Không đọc Folder/Playlist/Visual Background state và không tự điều hướng khi quyền truy cập bị từ chối.
+ * Resource-specific protection metadata được cung cấp qua adapter do miền tiêu thụ đăng ký.
  */
-const workflowPassword = {
-    _oneShotAuthorizations: new Map(),
-    async _readCredential(folderId) {
-        return getStoredPasswordCredential({ type: 'folder', id: folderId });
-    },
+const workflowPassword = (() => {
+    const resourceAdapters = new Map();
+    const sessionExpiredSubscribers = new Map();
+    const authorizationRecords = new WeakMap();
+    const AUTHORIZATION_TTL_MS = 60000;
 
-    cancelPreflight(folderId) {
-        this._oneShotAuthorizations.delete('folder:' + folderId);
-    },
+    function resourceKey(resource) {
+        const normalized = normalizePasswordResource(resource);
+        return normalized.type + ':' + normalized.id;
+    }
 
-    _parsePatternInput(raw, gridSize) {
-        if (typeof raw !== 'string') return null;
-        const parts = raw.trim().split(/[\\s,;]+/).filter(Boolean);
-        if (parts.length < 4 || parts.some((part) => !/^\\d+$/.test(part))) return null;
-        return parts.map((part) => Number(part) - 1);
-    },
-
-    _promptSecret(method, gridSize, confirm) {
-        const label = method === 'pin'
-            ? t('password.prompt.pin')
-            : method === 'pattern'
-                ? tFormat('password.prompt.pattern', { max: gridSize * gridSize })
-                : t('password.prompt.password');
-        const raw = window.prompt(label);
-        if (raw === null) return null;
-        const secret = method === 'pattern' ? this._parsePatternInput(raw, gridSize) : raw;
-        if (secret === null) return null;
-        if (confirm) {
-            const again = window.prompt(t('password.prompt.confirmSecret'));
-            if (again === null) return null;
-            const second = method === 'pattern' ? this._parsePatternInput(again, gridSize) : again;
-            if (JSON.stringify(secret) !== JSON.stringify(second)) return { mismatch: true };
+    function registerResourceAdapter(type, adapter) {
+        if (!PASSWORD_CORE_RESOURCE_TYPES.includes(type) || !adapter || typeof adapter.getStatus !== 'function') {
+            throw new TypeError('[workflowPassword] Resource adapter không hợp lệ.');
         }
-        return { secret };
-    },
+        resourceAdapters.set(type, adapter);
+    }
 
-    async ensureFolderAccess(folderId, options) {
-        const resourceKey = 'folder:' + folderId;
-        if (this._oneShotAuthorizations.has(resourceKey)) {
-            const expiresAt = this._oneShotAuthorizations.get(resourceKey);
-            this._oneShotAuthorizations.delete(resourceKey);
-            if (Date.now() <= expiresAt) return true;
+    function subscribeSessionExpired(type, handler) {
+        if (!PASSWORD_CORE_RESOURCE_TYPES.includes(type) || typeof handler !== 'function') {
+            throw new TypeError('[workflowPassword] Session-expired subscriber không hợp lệ.');
         }
-        const folder = await getFolderRecord(folderId);
-        if (!folder) return false;
-        const resource = { type: 'folder', id: folderId };
-        const credential = await this._readCredential(folderId);
-        if (!credential) {
-            if (folder.passwordProtected === true) {
-                await alertModal(t('password.error.credentialMissing'));
-                return false;
+        if (!sessionExpiredSubscribers.has(type)) sessionExpiredSubscribers.set(type, new Set());
+        sessionExpiredSubscribers.get(type).add(handler);
+        return () => sessionExpiredSubscribers.get(type)?.delete(handler);
+    }
+
+    async function getStatus(resource) {
+        const validation = validatePasswordResource(resource);
+        if (!validation.valid) return { status: 'invalidResource', protected: false, credential: null, errors: validation.errors };
+        const normalized = validation.resource;
+        const adapter = resourceAdapters.get(normalized.type);
+        const resourceState = adapter ? await adapter.getStatus(normalized) : { exists: true, protected: false };
+        if (!resourceState || resourceState.exists === false) {
+            return { status: 'notFound', resource: normalized, protected: false, credential: null };
+        }
+        const credential = await getStoredPasswordCredential(normalized);
+        const protectedResource = resourceState.protected === true || !!credential;
+        return {
+            status: protectedResource ? 'protected' : 'unprotected',
+            resource: normalized,
+            protected: protectedResource,
+            credential,
+        };
+    }
+
+    function _createAuthorization(resource) {
+        const token = Object.freeze({});
+        authorizationRecords.set(token, {
+            resourceKey: resourceKey(resource),
+            expiresAt: Date.now() + AUTHORIZATION_TTL_MS,
+            active: true,
+        });
+        return token;
+    }
+
+    function _isAuthorizationValid(resource, token) {
+        if (!token || typeof token !== 'object') return false;
+        const record = authorizationRecords.get(token);
+        return !!record && record.active && record.resourceKey === resourceKey(resource) && Date.now() <= record.expiresAt;
+    }
+
+    function releaseAuthorization(resultOrToken) {
+        const token = resultOrToken && resultOrToken.authorization ? resultOrToken.authorization : resultOrToken;
+        const record = token && typeof token === 'object' ? authorizationRecords.get(token) : null;
+        if (record) record.active = false;
+    }
+
+    async function requestAccess(resource, options) {
+        const validation = validatePasswordResource(resource);
+        if (!validation.valid) return { authorized: false, status: 'invalidResource', errors: validation.errors };
+        const normalized = validation.resource;
+        const opts = options || {};
+        if (_isAuthorizationValid(normalized, opts.authorization)) {
+            return { authorized: true, status: 'authorized', reason: 'sharedAuthorization', authorization: opts.authorization };
+        }
+
+        const state = await getStatus(normalized);
+        if (state.status === 'notFound') return { authorized: false, status: 'notFound', reason: 'resourceMissing' };
+        if (!state.protected) return { authorized: true, status: 'authorized', reason: 'notProtected', authorization: null };
+        if (!state.credential) {
+            await passwordPromptUI.showError('credentialMissing');
+            return { authorized: false, status: 'denied', reason: 'credentialMissing' };
+        }
+
+        const policy = state.credential.sessionPolicy || { mode: 'until-close' };
+        if (!passwordSessionManager.isValid(normalized, policy)) {
+            const entered = passwordPromptUI.requestSecret(state.credential);
+            if (entered.status === 'cancelled') return { authorized: false, status: 'cancelled', reason: 'cancelled' };
+            if (entered.status !== 'ok') {
+                await passwordPromptUI.showError(entered.error || 'invalidSecret');
+                return { authorized: false, status: 'denied', reason: entered.error || 'invalidSecret' };
             }
-            return true;
+            const verified = await verifyPasswordSecret({ record: state.credential, resource: normalized, secret: entered.secret });
+            if (!verified.valid || !verified.authenticated) {
+                const error = verified.valid ? 'invalidSecret' : 'verificationFailed';
+                await passwordPromptUI.showError(error, { error: verified.error });
+                return { authorized: false, status: 'denied', reason: error };
+            }
+            if (policy.mode !== 'every-open') {
+                const created = passwordSessionManager.create(normalized, policy);
+                if (!created.valid) return { authorized: false, status: 'denied', reason: 'sessionCreationFailed' };
+            }
         }
-        const policy = credential.sessionPolicy || { mode: 'until-close' };
-        if (passwordSessionManager.isValid(resource, policy)) return true;
-        const input = this._promptSecret(credential.method, credential.patternGridSize, false);
-        if (!input) return false;
-        const verified = await verifyPasswordSecret({ record: credential, resource, secret: input.secret });
-        if (!verified.valid || !verified.authenticated) {
-            await alertModal(verified.valid ? t('password.error.invalidSecret') : tFormat('password.error.verificationFailed', { error: verified.error }));
-            return false;
-        }
-        if (policy.mode === 'every-open') {
-            if (options && options.preflight === true) this._oneShotAuthorizations.set(resourceKey, Date.now() + 3000);
-            return true;
-        }
-        return passwordSessionManager.create(resource, policy).valid;
-    },
+        return {
+            authorized: true,
+            status: 'authorized',
+            reason: 'authenticated',
+            authorization: _createAuthorization(normalized),
+        };
+    }
 
-    async enableFolderPassword(folderId) {
-        const folder = await getFolderRecord(folderId);
-        if (!folder) return;
-        if (folder.passwordProtected === true) {
-            await alertModal(t('password.error.alreadyProtected'));
-            return;
+    async function verify(resource, secret) {
+        const state = await getStatus(resource);
+        if (state.status === 'notFound') return { valid: false, authenticated: false, error: 'resourceNotFound' };
+        if (!state.credential) return { valid: false, authenticated: false, error: 'credentialMissing' };
+        return verifyPasswordSecret({ record: state.credential, resource: state.resource, secret });
+    }
+
+    async function configure(resource, options) {
+        const validation = validatePasswordResource(resource);
+        if (!validation.valid) return { status: 'invalidResource', errors: validation.errors };
+        const normalized = validation.resource;
+        const state = await getStatus(normalized);
+        if (state.status === 'notFound') return { status: 'notFound' };
+        if (state.protected) {
+            await passwordPromptUI.showError('alreadyProtected');
+            return { status: 'alreadyProtected' };
         }
-        const methodInput = window.prompt(t('password.prompt.method'), 'password');
-        if (methodInput === null) return;
-        const method = methodInput.trim().toLowerCase();
-        if (!['password', 'pin', 'pattern'].includes(method)) {
-            await alertModal(t('password.error.invalidMethod'));
-            return;
+
+        const setup = passwordPromptUI.requestConfiguration();
+        if (setup.status === 'cancelled') return { status: 'cancelled' };
+        if (setup.status !== 'ok') {
+            await passwordPromptUI.showError(setup.error);
+            return { status: 'invalidConfiguration', reason: setup.error };
         }
-        let patternGridSize = null;
-        if (method === 'pattern') {
-            const gridInput = window.prompt(t('password.prompt.patternGridSize'), '3');
-            if (gridInput === null) return;
-            patternGridSize = Number(gridInput);
-            if (![3, 9].includes(patternGridSize)) {
-                await alertModal(t('password.error.invalidPatternGridSize'));
-                return;
-            }
-        }
-        const entered = this._promptSecret(method, patternGridSize, true);
-        if (!entered) return;
-        if (entered.mismatch) {
-            await alertModal(t('password.error.secretMismatch'));
-            return;
-        }
-        const policyMode = window.prompt(t('password.prompt.sessionPolicy'), 'until-close');
-        if (policyMode === null) return;
-        let sessionPolicy = { mode: policyMode.trim().toLowerCase() };
-        if (!['until-close', 'timed', 'every-open'].includes(sessionPolicy.mode)) {
-            await alertModal(t('password.error.invalidSessionPolicy'));
-            return;
-        }
-        if (sessionPolicy.mode === 'timed') {
-            const minutesInput = window.prompt(t('password.prompt.sessionDuration'), '15');
-            if (minutesInput === null) return;
-            const minutes = Number(minutesInput);
-            if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
-                await alertModal(t('password.error.invalidSessionDuration'));
-                return;
-            }
-            sessionPolicy.timeoutMs = Math.round(minutes * 60000);
-        }
-        sessionPolicy = normalizePasswordSessionPolicy(sessionPolicy);
-        const resource = { type: 'folder', id: folderId };
         const generated = await createPasswordVerifier({
-            method,
-            secret: entered.secret,
-            patternGridSize,
+            method: setup.method,
+            secret: setup.secret,
+            patternGridSize: setup.patternGridSize,
         });
         if (!generated.valid) {
-            await alertModal(tFormat('password.error.credentialCreationFailed', { error: generated.error }));
-            return;
+            await passwordPromptUI.showError('credentialCreationFailed', { error: generated.error });
+            return { status: 'credentialCreationFailed', reason: generated.error };
         }
         const built = buildPasswordCredentialRecord({
-            resource,
+            resource: normalized,
             method: generated.method,
             patternGridSize: generated.patternGridSize,
             kdf: generated.kdf,
@@ -140,73 +159,86 @@ const workflowPassword = {
             createdAt: Date.now(),
         });
         if (!built.valid) {
-            await alertModal(tFormat('password.error.invalidCredential', { errors: built.errors.join(', ') }));
-            return;
+            await passwordPromptUI.showError('invalidCredential', { errors: built.errors.join(', ') });
+            return { status: 'invalidCredential', errors: built.errors };
         }
-        const protectedState = buildProtectedFolderState(folder);
+        const opts = options || {};
         const saved = await saveStoredPasswordCredential(
-            resource, built.record, protectedState.protectionSnapshot, sessionPolicy
+            normalized, built.record, opts.protectionSnapshot || null, setup.sessionPolicy
         );
         if (saved.status !== 'ok') {
-            await alertModal(tFormat('password.error.saveFailed', { status: saved.status }));
-            return;
+            await passwordPromptUI.showError('saveFailed', { status: saved.status });
+            return { status: saved.status };
         }
-        if (sessionPolicy.mode !== 'every-open') passwordSessionManager.create(resource, sessionPolicy);
-        if (appState.get('activePlayListFolder')[folder.type || 'song'] === folderId) {
-            appState.set('isActiveFolderReadOnly', true);
-        }
-        await alertModal(t('password.success.protectionEnabled'));
-        await workflowFileManagerFolderBrowser.openList();
-    },
+        if (setup.sessionPolicy.mode !== 'every-open') passwordSessionManager.create(normalized, setup.sessionPolicy);
+        return { status: 'ok', resource: normalized, credential: saved.credential, sessionPolicy: setup.sessionPolicy };
+    }
 
-    async handleSessionExpired(resource) {
-        const normalized = normalizePasswordResource(resource);
-        if (normalized.type !== 'folder') return;
-        const folder = await getFolderRecord(normalized.id);
-        if (!folder) return;
-        const mediaType = folder.type || 'song';
-        const state = appState.get(['activeMediaSource', 'activePlayListFolder']);
-        const isActiveScope = state.activeMediaSource === mediaType
-            && state.activePlayListFolder[mediaType] === normalized.id;
-        if (isActiveScope) {
-            const result = await withLoadingShield(t('password.status.expiringSession'), async () => {
-                await workflowPlaylistScope.applyAllSongsScope(mediaType);
-            });
-            if (result === LOADING_SHIELD_BUSY) {
-                taskManager.once(() => this.handleSessionExpired(normalized), 1000, 'passwordSessionExpiryRetry:' + normalized.id);
-                return;
-            }
+    async function revoke(resource) {
+        const validation = validatePasswordResource(resource);
+        if (!validation.valid) return { status: 'invalidResource', errors: validation.errors };
+        const normalized = validation.resource;
+        const state = await getStatus(normalized);
+        if (state.status === 'notFound') return { status: 'notFound' };
+        if (!state.credential) {
+            await passwordPromptUI.showError('credentialMissing');
+            return { status: 'credentialMissing' };
         }
-        const visualBgCleared = await workflowVisualBg.clearSourceForProtectedFolder(normalized.id);
-        if (isActiveScope || visualBgCleared) {
-            await alertModal(t('password.notice.sessionExpired'));
+        const entered = passwordPromptUI.requestSecret(state.credential);
+        if (entered.status === 'cancelled') return { status: 'cancelled' };
+        if (entered.status !== 'ok') {
+            await passwordPromptUI.showError(entered.error || 'invalidSecret');
+            return { status: 'denied', reason: entered.error || 'invalidSecret' };
         }
-    },
-
-    async disableFolderPassword(folderId) {
-        const credential = await this._readCredential(folderId);
-        if (!credential) {
-            await alertModal(t('password.error.credentialMissing'));
-            return;
-        }
-        const input = this._promptSecret(credential.method, credential.patternGridSize, false);
-        if (!input) return;
-        const resource = { type: 'folder', id: folderId };
-        const verified = await verifyPasswordSecret({ record: credential, resource, secret: input.secret });
+        const verified = await verifyPasswordSecret({ record: state.credential, resource: normalized, secret: entered.secret });
         if (!verified.valid || !verified.authenticated) {
-            await alertModal(t('password.error.invalidSecretOrCredential'));
-            return;
+            await passwordPromptUI.showError('invalidSecretOrCredential');
+            return { status: 'denied', reason: 'invalidSecretOrCredential' };
         }
-        const removed = await deleteStoredPasswordCredential(resource);
+        const removed = await deleteStoredPasswordCredential(normalized);
         if (removed.status !== 'ok') {
-            await alertModal(tFormat('password.error.removeFailed', { status: removed.status }));
-            return;
+            await passwordPromptUI.showError('removeFailed', { status: removed.status });
+            return removed;
         }
-        if (appState.get('activePlayListFolder')[removed.folder && removed.folder.type || 'song'] === folderId) {
-            appState.set('isActiveFolderReadOnly', removed.folder.isReadOnly === true);
-        }
+        passwordSessionManager.clear(normalized);
+        return { status: 'ok', resource: normalized, ...removed };
+    }
+
+    async function notifySessionExpired(resource) {
+        const normalized = normalizePasswordResource(resource);
+        const subscribers = Array.from(sessionExpiredSubscribers.get(normalized.type) || []);
+        if (!subscribers.length) return { handled: false };
+        const results = await Promise.all(subscribers.map(async (handler) => {
+            try { return await handler(normalized); }
+            catch (error) {
+                console.error('[workflowPassword] Session-expired subscriber thất bại:', error);
+                return false;
+            }
+        }));
+        const handled = results.some((result) => result === true);
+        if (handled) await passwordPromptUI.showMessage('password.notice.sessionExpired');
+        return { handled };
+    }
+
+    function clearSession(resource) {
         passwordSessionManager.clear(resource);
-        await alertModal(t('password.success.protectionDisabled'));
-        await workflowFileManagerFolderBrowser.openList();
-    },
-};
+    }
+
+    function clearAllSessions() {
+        passwordSessionManager.clearAll();
+    }
+
+    return Object.freeze({
+        registerResourceAdapter,
+        subscribeSessionExpired,
+        getStatus,
+        requestAccess,
+        releaseAuthorization,
+        verify,
+        configure,
+        revoke,
+        notifySessionExpired,
+        clearSession,
+        clearAllSessions,
+    });
+})();
