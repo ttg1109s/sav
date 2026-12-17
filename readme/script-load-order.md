@@ -258,6 +258,7 @@ Mỗi file chỉ định nghĩa `TPL_*` (chuỗi HTML tĩnh) hoặc hàm `render
 82a. `components/pagination-controls.js` — MỚI 13/10/2026 (template thanh phân trang, dời từ core/pagination-ui.js — plan-debt-domains đợt 3)
 83. `components/gesture-settings-drawer.js`
 83a. `components/info-icon.js` — MỚI 13/10/2026 (renderInfoIconHtml/renderInfoPopoverHtml — plan-debt-domains đợt 1); gọi lúc chạy: `escapeHtml()` (core/modal-choice-ui.js), `iconSvg()`
+83b. `components/password-methods.js` — MỚI 18/12/2026; chỉ render UI Password/PIN/Pattern, cần: `lang/lang.js` (`t()`); không có listener hay nghiệp vụ.
 
 </details>
 
@@ -921,6 +922,11 @@ của video; Back/Lưu quay về `../index.html` và cuộn tới mục. Một v
 57. `event/listener/video-preview.js` — cần: `event/bus.js` (eventBus)
 
 
+
+### Password UI preview (trang xem trước độc lập)
+
+`pages/password-ui-preview.html` là trang kiểm tra trực quan ba component Password/PIN/Pattern. Trang chỉ nạp i18n, UI Theme và `components/password-methods.js`; không nạp Workflow, không gửi Event Bus, không thực hiện xác thực hay lưu credential. Mọi thay đổi ở component hoặc `lang/patch/patch-file-manager.js` phải cập nhật cache-busting URL tương ứng trong trang này.
+
 ## 5. File dùng chung giữa các trang
 
 Các file sau được nạp ở hơn 1 trang — sửa file thì nâng `?v=` ở **mọi** trang trong cột "Trang":
@@ -929,6 +935,7 @@ Các file sau được nạp ở hơn 1 trang — sửa file thì nâng `?v=` �
 |---|---|---|
 | `assets/css/tailwind.css` | index, subtitle-editor, video-editor | `20260924r1` |
 | `components/generic-drawer.js` | index, subtitle-editor | `20261007svg1` |
+| `components/password-methods.js` | index, password-ui-preview | `20261218passwordui1` |
 | `assets/icon/icons.js` | index, subtitle-editor, video-editor | `20261007svg1` |
 | `components/loading-shield.js` | index, video-editor | `20260910v1` |
 | `core/dropdown-menu.js` | index, video-editor | `20260921v7` |
@@ -961,7 +968,7 @@ Các file sau được nạp ở hơn 1 trang — sửa file thì nâng `?v=` �
 | `lang/lang.js` | index, subtitle-editor, video-editor | `20260731v1` |
 | `lang/patch/patch-app-panel-nav.js` | index, subtitle-editor, video-editor | `20261014w8` |
 | `lang/patch/patch-common.js` | index, subtitle-editor, video-editor | `20261020w18a` |
-| `lang/patch/patch-file-manager.js` | index, subtitle-editor, video-editor | `20261007fi2` |
+| `lang/patch/patch-file-manager.js` | index, subtitle-editor, video-editor, password-ui-preview | `20261218passwordui1` |
 | `lang/patch/patch-playlist.js` | index, subtitle-editor, video-editor | `20261013w7` |
 | `lang/patch/patch-settings-misc.js` | index, subtitle-editor, video-editor | `20261006r4` |
 | `lang/patch/patch-subtitle-editor.js` | index, subtitle-editor, video-editor | `20260930kr4` |
