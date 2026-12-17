@@ -597,13 +597,11 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
                         || !credential.resource || credential.resource.type !== 'folder'
                         || credential.resource.id !== folderId) {
                         result.status = 'invalidCredential';
-                        tx.abort();
                         return;
                     }
                     const snapshot = credential.protectionSnapshot;
                     if (!snapshot || typeof snapshot !== 'object') {
                         result.status = 'invalidSnapshot';
-                        tx.abort();
                         return;
                     }
                     const nextFolder = {
