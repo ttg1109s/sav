@@ -32,7 +32,7 @@ function renderPasswordMethodPinPreview() {
         '<div class="flex justify-center items-center gap-3 py-2" aria-hidden="true">' +
             '<span class="w-3 h-3 rounded-full" data-uitk="btnPrimaryPillBg"></span>' +
             '<span class="w-3 h-3 rounded-full" data-uitk="btnPrimaryPillBg"></span>' +
-            '<span class="w-3 h-3 rounded-full" data-uitk="inputBorder"></span>' +
+            '<span class="w-3 h-3 rounded-full border" data-uitk="inputBorder"></span>' +
             '<span class="w-3 h-3 rounded-full" data-uitk="inputBorder"></span>' +
         '</div>' +
         '<div class="grid grid-cols-3 gap-2 w-full" aria-hidden="true">' + keysHtml + '</div>' +
@@ -89,7 +89,7 @@ function renderPasswordMethodCard(title, description, previewHtml) {
 function renderPasswordMethodsShowcase() {
     return '<main class="w-full max-w-4xl p-4 flex flex-col gap-4" data-password-methods-showcase>' +
         '<header class="flex flex-col gap-1">' +
-            '<h1 class="text-xl font-bold" data-uitk="textPrimary">' + t('password.ui.title') + '</h1>' +
+            '<h1 class="text-lg font-bold" data-uitk="textPrimary">' + t('password.ui.title') + '</h1>' +
             '<p class="text-sm" data-uitk="textSecondary">' + t('password.ui.subtitle') + '</p>' +
         '</header>' +
         renderPasswordMethodCard(t('password.ui.method.password'), t('password.ui.method.password.description'), renderPasswordMethodPasswordPreview()) +

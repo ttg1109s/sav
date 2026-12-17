@@ -212,7 +212,7 @@ Mỗi file chỉ định nghĩa `TPL_*` (chuỗi HTML tĩnh) hoặc hàm `render
 `gameplay-overlay.js` và `recorder-overlay.js` trước `visualizer-overlay.js` (nội suy `TPL_GAMEPLAY_OVERLAY`,
 `TPL_RECORDER_OVERLAY`); `core/google-fonts-list.js` trước `element-style-editor-drawer.js` (đọc `listGoogleFont`).
 
-<details><summary>Thứ tự (39 mục)</summary>
+<details><summary>Thứ tự (40 mục)</summary>
 
 47. `components/loading-shield.js` — cần: `lang/lang.js` (t)
 48. `components/app-view-stack.js`
