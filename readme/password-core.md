@@ -18,7 +18,7 @@ Bất biến thiết kế:
 | Nhóm | Hàm | Trách nhiệm |
 |---|---|---|
 | Resource | `normalizePasswordResource`, `validatePasswordResource` | Chuẩn hoá và kiểm tra resource `folder` / `playlist` / `app` |
-| Secret | `validatePasswordSecret`, `validatePinSecret`, `validatePatternSecret`, `validatePasswordSecretByMethod` | Kiểm tra Password, PIN, Pattern |
+| Secret | `validatePasswordSecret`, `validatePinSecret`, `validatePatternSecret` | Kiểm tra Password, PIN, Pattern |
 | Pattern | `serializePatternSecret` | Biểu diễn Pattern ổn định trước khi đưa sang Credential Engine |
 | KDF | `validatePasswordKdf` | Chỉ chấp nhận PBKDF2-HMAC-SHA-256 từ 600.000 đến 2.000.000 vòng |
 | Credential | `buildPasswordCredentialRecord`, `validatePasswordCredentialRecord` | Tạo/kiểm tra cấu trúc credential version 1 |
