@@ -4,6 +4,7 @@
  */
 const passwordSessionManager = (() => {
     const sessions = new Map();
+    const expiryTimers = new Map();
     if (typeof window !== 'undefined') {
         // A page restored from the back-forward cache must not revive an old authenticated session.
         window.addEventListener('pagehide', () => sessions.clear());
@@ -19,10 +20,28 @@ const passwordSessionManager = (() => {
         const options = normalizePasswordSessionPolicy(policy);
         const built = buildPasswordSession(normalized, Number.isFinite(authenticatedAt) ? authenticatedAt : Date.now(), options);
         if (!built.valid) return built;
-        sessions.set(key(normalized), {
+        const sessionKey = key(normalized);
+        const existingTimer = expiryTimers.get(sessionKey);
+        if (existingTimer) clearTimeout(existingTimer);
+        sessions.set(sessionKey, {
             ...built.session,
             policy: options,
         });
+        if (options.mode === 'timed') {
+            const delay = Math.max(0, built.session.expiresAt - Date.now());
+            const timer = setTimeout(() => {
+                sessions.delete(sessionKey);
+                expiryTimers.delete(sessionKey);
+                if (typeof eventBus !== 'undefined') {
+                    eventBus.send({
+                        router: 'password',
+                        type: 'password.session.expired',
+                        payload: { resource: normalized },
+                    });
+                }
+            }, delay);
+            expiryTimers.set(sessionKey, timer);
+        }
         return { valid: true, session: { ...built.session, policy: options } };
     }
 
@@ -32,16 +51,27 @@ const passwordSessionManager = (() => {
         const session = sessions.get(key(normalized));
         if (!session) return false;
         const valid = isPasswordSessionValid(session, normalized, Number.isFinite(now) ? now : Date.now(), options);
-        if (!valid) sessions.delete(key(normalized));
+        if (!valid) {
+            sessions.delete(key(normalized));
+            const timer = expiryTimers.get(key(normalized));
+            if (timer) clearTimeout(timer);
+            expiryTimers.delete(key(normalized));
+        }
         return valid;
     }
 
     function clear(resource) {
-        sessions.delete(key(resource));
+        const sessionKey = key(resource);
+        sessions.delete(sessionKey);
+        const timer = expiryTimers.get(sessionKey);
+        if (timer) clearTimeout(timer);
+        expiryTimers.delete(sessionKey);
     }
 
     function clearAll() {
         sessions.clear();
+        expiryTimers.forEach((timer) => clearTimeout(timer));
+        expiryTimers.clear();
     }
 
     return Object.freeze({ create, isValid, clear, clearAll });
