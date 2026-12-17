@@ -48,7 +48,7 @@ const MEDIA_RECORDS_BY_FOLDER_SCOPED = {
 
 // applyRememberedScope(): Nguồn có folder Scope đang nhớ -> áp folder đó; không -> cả thư viện.
 const PLAYLIST_SCOPE_APPLY_BY_HAS_FOLDER = {
-    true: (folderId, mediaType, onProgress) => workflowPlaylistScope.applyFolderScope(folderId, mediaType, onProgress),
+    true: (folderId, mediaType, onProgress, accessOptions) => workflowPlaylistScope.applyFolderScope(folderId, mediaType, onProgress, accessOptions),
     false: (folderId, mediaType, onProgress) => workflowPlaylistScope.applyAllSongsScope(mediaType, onProgress),
 };
 
@@ -117,8 +117,8 @@ const workflowPlaylistScope = {
 
     /** Áp Scope đang nhớ của 1 Nguồn (boot, đổi Nguồn): `folderId` null -> cả thư viện (vẫn lọc Exclude).
      * @param {string|null} folderId @param {'song'|'video'|'photo'} mediaType @param {Function} [onProgress] */
-    applyRememberedScope(folderId, mediaType, onProgress) {
-        return PLAYLIST_SCOPE_APPLY_BY_HAS_FOLDER[!!folderId](folderId, mediaType, onProgress);
+    applyRememberedScope(folderId, mediaType, onProgress, accessOptions) {
+        return PLAYLIST_SCOPE_APPLY_BY_HAS_FOLDER[!!folderId](folderId, mediaType, onProgress, accessOptions);
     },
 
     /**
@@ -128,10 +128,15 @@ const workflowPlaylistScope = {
      * Filter báo lại `onProgress()` 1 lần với số cuối cùng — con số đọng lại trên màn loading khớp số item hiện ra.
      * @param {string} folderId @param {'song'|'video'|'photo'} mediaType @param {(done:number,total:number)=>void} [onProgress]
      */
-    async applyFolderScope(folderId, mediaType, onProgress) {
+    async applyFolderScope(folderId, mediaType, onProgress, accessOptions) {
         const progress = this._trackProgress(onProgress);
         // Password gate MUST run before reading media records or constructing playlistCache.
-        if (!(await workflowPassword.ensureFolderAccess(folderId))) return { status: 'locked' };
+        const access = await workflowPassword.requestAccess(
+            { type: 'folder', id: folderId },
+            { authorization: accessOptions && accessOptions.authorization }
+        );
+        if (!access.authorized) return { status: 'locked' };
+        if (!(accessOptions && accessOptions.authorization)) workflowPassword.releaseAuthorization(access);
         await this.loadPlaylistCacheForSource(mediaType, folderId, progress.onProgress);
         const { activePlayListFolder, playlistCache, mediaStatsMap, playlistFilterAppliesToFolder, playlistFilterConfig } = appState.get([
             'activePlayListFolder', 'playlistCache', 'mediaStatsMap', 'playlistFilterAppliesToFolder', 'playlistFilterConfig',
@@ -251,3 +256,25 @@ const workflowPlaylistScope = {
         );
     }
 };
+
+
+// Session expiry is handled by the resource consumer, not by Password Workflow.
+async function handlePlaylistFolderSessionExpired(resource) {
+    const isActiveScope = () => {
+        const { activeMediaSource, activePlayListFolder } = appState.get(['activeMediaSource', 'activePlayListFolder']);
+        return activePlayListFolder[activeMediaSource] === resource.id;
+    };
+    if (!isActiveScope()) return false;
+    const retryScope = async () => {
+        if (!isActiveScope()) return;
+        const result = await withLoadingShield(t('password.status.expiringSession'), async () => {
+            await workflowPlaylistScope.applyAllSongsScope(appState.get('activeMediaSource'));
+        });
+        if (result === LOADING_SHIELD_BUSY && isActiveScope()) {
+            taskManager.once(retryScope, 1000, 'passwordSessionExpiryRetry:' + resource.id);
+        }
+    };
+    await retryScope();
+    return true;
+}
+workflowPassword.subscribeSessionExpired('folder', handlePlaylistFolderSessionExpired);

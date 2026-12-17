@@ -16,10 +16,11 @@ const workflowPassword = (() => {
     }
 
     function registerResourceAdapter(type, adapter) {
-        if (!PASSWORD_CORE_RESOURCE_TYPES.includes(type) || !adapter || typeof adapter.getStatus !== 'function') {
+        const getAdapterStatus = typeof adapter === 'function' ? adapter : adapter && adapter.getStatus;
+        if (!PASSWORD_CORE_RESOURCE_TYPES.includes(type) || typeof getAdapterStatus !== 'function') {
             throw new TypeError('[workflowPassword] Resource adapter không hợp lệ.');
         }
-        resourceAdapters.set(type, adapter);
+        resourceAdapters.set(type, { getStatus: getAdapterStatus });
     }
 
     function subscribeSessionExpired(type, handler) {
@@ -40,13 +41,15 @@ const workflowPassword = (() => {
         if (!resourceState || resourceState.exists === false) {
             return { status: 'notFound', resource: normalized, protected: false, credential: null };
         }
-        const credential = await getStoredPasswordCredential(normalized);
-        const protectedResource = resourceState.protected === true || !!credential;
+        const stored = await getStoredPasswordCredentialState(normalized);
+        const credential = stored.credential;
+        const protectedResource = resourceState.protected === true || stored.status !== 'missing';
         return {
             status: protectedResource ? 'protected' : 'unprotected',
             resource: normalized,
             protected: protectedResource,
             credential,
+            credentialStatus: stored.status,
         };
     }
 
@@ -84,9 +87,10 @@ const workflowPassword = (() => {
         const state = await getStatus(normalized);
         if (state.status === 'notFound') return { authorized: false, status: 'notFound', reason: 'resourceMissing' };
         if (!state.protected) return { authorized: true, status: 'authorized', reason: 'notProtected', authorization: null };
-        if (!state.credential) {
-            await passwordPromptUI.showError('credentialMissing');
-            return { authorized: false, status: 'denied', reason: 'credentialMissing' };
+        if (state.credentialStatus !== 'valid' || !state.credential) {
+            const reason = state.credentialStatus === 'invalid' ? 'invalidSecretOrCredential' : 'credentialMissing';
+            await passwordPromptUI.showError(reason);
+            return { authorized: false, status: 'denied', reason };
         }
 
         const policy = state.credential.sessionPolicy || { mode: 'until-close' };
@@ -180,9 +184,10 @@ const workflowPassword = (() => {
         const normalized = validation.resource;
         const state = await getStatus(normalized);
         if (state.status === 'notFound') return { status: 'notFound' };
-        if (!state.credential) {
-            await passwordPromptUI.showError('credentialMissing');
-            return { status: 'credentialMissing' };
+        if (state.credentialStatus !== 'valid' || !state.credential) {
+            const reason = state.credentialStatus === 'invalid' ? 'invalidSecretOrCredential' : 'credentialMissing';
+            await passwordPromptUI.showError(reason);
+            return { status: reason };
         }
         const entered = passwordPromptUI.requestSecret(state.credential);
         if (entered.status === 'cancelled') return { status: 'cancelled' };

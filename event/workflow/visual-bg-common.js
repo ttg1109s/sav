@@ -168,6 +168,7 @@ const workflowVisualBg = {
     /** Picker Generic Drawer multi-select dùng chung Video/Ảnh (không bao giờ mở đồng thời). */
     _pickerOpen: false,
     _pickerSelectedKeys: [], // thứ tự chọn
+    _authorizedFolderAccess: new Map(), // grant tạm của thao tác chọn nhiều Folder
 
     // ===================== Boot / persist =====================
 
@@ -455,20 +456,32 @@ const workflowVisualBg = {
     async _readGroupMultiOriginKeys(type, originId) {
         const merged = [];
         for (const folderId of decodeVisualBgMultiOriginId(originId)) {
-            const preauthorized = this._authorizedFolderIds && this._authorizedFolderIds.has(folderId);
-            if (preauthorized) this._authorizedFolderIds.delete(folderId);
-            else if (!(await workflowPassword.ensureFolderAccess(folderId))) return null;
-            const map = await getFolderSongMap(folderId); // service/db.js
-            merged.push(...(await this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []))); // core/file-manager/folder.js
+            const sharedAuthorization = this._authorizedFolderAccess.get(folderId);
+            const access = await workflowPassword.requestAccess(
+                { type: 'folder', id: folderId },
+                { authorization: sharedAuthorization }
+            );
+            if (!access.authorized) return null;
+            try {
+                const map = await getFolderSongMap(folderId); // service/db.js
+                merged.push(...(await this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []))); // core/file-manager/folder.js
+            } finally {
+                if (!sharedAuthorization) workflowPassword.releaseAuthorization(access);
+            }
         }
         return merged;
     },
 
     /** 'group' — key của 1 folder. */
     async _readGroupOriginKeys(type, originId) {
-        if (!(await workflowPassword.ensureFolderAccess(originId))) return null;
-        const map = await getFolderSongMap(originId);
-        return this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []);
+        const access = await workflowPassword.requestAccess({ type: 'folder', id: originId });
+        if (!access.authorized) return null;
+        try {
+            const map = await getFolderSongMap(originId);
+            return this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []);
+        } finally {
+            workflowPassword.releaseAuthorization(access);
+        }
     },
 
     /** Sắp `keys` theo `nextOrder`: 'sequential'/'random' giữ thứ tự gốc; 'playlist' áp `displaySortMode` của Playlist. */
@@ -1075,16 +1088,27 @@ const workflowVisualBg = {
     /** Commit picker Thư mục — `folderIds` theo đúng thứ tự chọn thành 1 nguồn 'groupMulti'. */
     async _commitFolderMultiSelection(folderIds, type) {
         if (!folderIds || folderIds.length === 0) return;
+        this._authorizedFolderAccess.clear();
         for (const folderId of folderIds) {
-            if (!(await workflowPassword.ensureFolderAccess(folderId))) return;
+            const access = await workflowPassword.requestAccess({ type: 'folder', id: folderId });
+            if (!access.authorized) {
+                this._authorizedFolderAccess.forEach((authorization) => workflowPassword.releaseAuthorization(authorization));
+                this._authorizedFolderAccess.clear();
+                return;
+            }
+            this._authorizedFolderAccess.set(folderId, access.authorization);
         }
-        this._authorizedFolderIds = new Set(folderIds);
         this._resetSourceForType(type);
         try {
             const result = await this._resolveAndCommitSource('groupMulti', encodeVisualBgMultiOriginId(folderIds));
             await this._showCommitResultModal(result);
         } finally {
-            this._authorizedFolderIds.clear();
+            this._authorizedFolderAccess.forEach((authorization) => workflowPassword.releaseAuthorization(authorization));
+            this._authorizedFolderAccess.clear();
         }
     },
 };
+
+
+// Visual Background owns cleanup of its own references when a protected Folder session expires.
+workflowPassword.subscribeSessionExpired('folder', (resource) => workflowVisualBg.clearSourceForProtectedFolder(resource.id));
