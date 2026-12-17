@@ -189,6 +189,7 @@ const LANG_PATCH_FILE_MANAGER = {
     'fileManager.folderBrowser.tileMenu.applyFilterLabel': 'Apply filter',
     // MỚI (06/09/2026, hợp nhất Folder vào Playlist, mục 4b — "Read-only").
     'fileManager.folderBrowser.uploadBlockedReadOnly': 'This folder is read-only. Turn off "Read-only" in its Properties before uploading.',
+    'fileManager.folderBrowser.deleteBlockedReadOnly': 'This folder is read-only and cannot be deleted.',
     'fileManager.song.renameFolderTitle': 'Rename folder',
     'fileManager.song.deleteFolderTitle': 'Delete folder',
     'fileManager.song.deleteFolderConfirm': 'Delete folder "{name}"? Songs inside stay in your library, only the folder is removed.',
