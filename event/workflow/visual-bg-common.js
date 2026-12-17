@@ -413,6 +413,7 @@ const workflowVisualBg = {
     async _readGroupMultiOriginKeys(type, originId) {
         const merged = [];
         for (const folderId of decodeVisualBgMultiOriginId(originId)) {
+            if (!(await workflowPassword.ensureFolderAccess(folderId))) return null;
             const map = await getFolderSongMap(folderId); // service/db.js
             merged.push(...(await this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []))); // core/file-manager/folder.js
         }
@@ -421,6 +422,7 @@ const workflowVisualBg = {
 
     /** 'group' — key của 1 folder. */
     async _readGroupOriginKeys(type, originId) {
+        if (!(await workflowPassword.ensureFolderAccess(originId))) return null;
         const map = await getFolderSongMap(originId);
         return this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []);
     },
@@ -440,6 +442,7 @@ const workflowVisualBg = {
      * @param {{queued: boolean, added?: number, removed?: number, total: number}|null} result */
     async _showCommitResultModal(result) {
         if (!result) { await alertModal(t('visualBgSettingsDrawer.commitResult.cleared')); return; }
+        if (result.cancelled) return;
         if (result.queued) return;
         if (result.added === 0 && result.removed === 0) { await alertModal(tFormat('visualBgSettingsDrawer.commitResult.unchanged', { total: result.total })); return; }
         await alertModal(tFormat('visualBgSettingsDrawer.commitResult.changed', { added: result.added, removed: result.removed, total: result.total }));
@@ -454,6 +457,7 @@ const workflowVisualBg = {
     async _resolveAndCommitSource(originKind, originId) {
         const cfg = appConfigVisualBg.getAll();
         const keys = await this._readOriginKeys(cfg.type, originKind, originId);
+        if (!Array.isArray(keys)) return { cancelled: true };
         const diff = diffVisualBgKeyLists(resolveVisualBgDisplayedSource(cfg).list, keys); // core/visual-bg-common.js
         const route = resolveVisualBgCommitRoute(keys.length, diff, countVisualBgLiveItems(cfg.source.list));
         return VISUAL_BG_COMMIT_BY_ROUTE[route]({ type: cfg.type, originKind, originId, keys, diff });
@@ -1027,6 +1031,14 @@ const workflowVisualBg = {
     /** Commit picker Thư mục — `folderIds` theo đúng thứ tự chọn thành 1 nguồn 'groupMulti'. */
     async _commitFolderMultiSelection(folderIds, type) {
         if (!folderIds || folderIds.length === 0) return;
+        const authorized = [];
+        for (const folderId of folderIds) {
+            if (!(await workflowPassword.ensureFolderAccess(folderId, { preflight: true }))) {
+                authorized.forEach((id) => workflowPassword.cancelPreflight(id));
+                return;
+            }
+            authorized.push(folderId);
+        }
         this._resetSourceForType(type);
         const result = await this._resolveAndCommitSource('groupMulti', encodeVisualBgMultiOriginId(folderIds));
         await this._showCommitResultModal(result);
