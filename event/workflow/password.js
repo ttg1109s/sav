@@ -3,7 +3,7 @@
  * UI hiện dùng hộp thoại prompt của trình duyệt; secret chỉ tồn tại trong stack của thao tác.
  */
 const workflowPassword = {
-    _oneShotAuthorizations: new Set(),
+    _oneShotAuthorizations: new Map(),
     async _readCredential(folderId) {
         return getStoredPasswordCredential({ type: 'folder', id: folderId });
     },
@@ -37,8 +37,9 @@ const workflowPassword = {
     async ensureFolderAccess(folderId, options) {
         const resourceKey = 'folder:' + folderId;
         if (this._oneShotAuthorizations.has(resourceKey)) {
+            const expiresAt = this._oneShotAuthorizations.get(resourceKey);
             this._oneShotAuthorizations.delete(resourceKey);
-            return true;
+            if (Date.now() <= expiresAt) return true;
         }
         const folder = await getFolderRecord(folderId);
         if (!folder) return false;
@@ -61,7 +62,7 @@ const workflowPassword = {
             return false;
         }
         if (policy.mode === 'every-open') {
-            if (options && options.preflight === true) this._oneShotAuthorizations.add(resourceKey);
+            if (options && options.preflight === true) this._oneShotAuthorizations.set(resourceKey, Date.now() + 3000);
             return true;
         }
         return passwordSessionManager.create(resource, policy).valid;
