@@ -120,8 +120,10 @@ const workflowFileManagerFolderBrowser = {
     async applyFolderFromTile(folderId) {
         const mediaType = appState.get('activeMediaSource');
         const shieldResult = await withLoadingShield(t('common.loading.generic'), async () => { // core/loading-shield-util.js
+            if (!(await workflowPassword.ensureFolderAccess(folderId))) return { status: 'locked' };
             await workflowPlaylistScope.persistScopeChoice(folderId, mediaType);
-            await workflowPlaylistScope.applyFolderScope(folderId, mediaType);
+            const applied = await workflowPlaylistScope.applyFolderScope(folderId, mediaType);
+            if (applied && applied.status === 'locked') return applied;
             // Quy tắc A: folder có media đang phát -> cuộn tới nó, không -> về đầu.
             workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
         });
