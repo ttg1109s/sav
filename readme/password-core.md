@@ -18,7 +18,7 @@ Bất biến thiết kế:
 | Nhóm | Hàm | Trách nhiệm |
 |---|---|---|
 | Resource | `normalizePasswordResource`, `validatePasswordResource` | Chuẩn hoá và kiểm tra resource `folder` / `playlist` / `app` |
-| Secret | `validatePasswordSecret`, `validatePinSecret`, `validatePatternSecret` | Kiểm tra Password, PIN, Pattern |
+| Secret | `validatePasswordSecret`, `validatePinSecret`, `validatePatternSecret` | Password tối thiểu 8 ký tự; PIN 4–64 chữ số; Pattern tối thiểu 4 node không lặp |
 | Pattern | `serializePatternSecret` | Biểu diễn Pattern ổn định trước khi đưa sang Credential Engine |
 | KDF | `validatePasswordKdf` | Chỉ chấp nhận PBKDF2-HMAC-SHA-256 từ 600.000 đến 2.000.000 vòng |
 | Credential | `buildPasswordCredentialRecord`, `validatePasswordCredentialRecord` | Tạo/kiểm tra cấu trúc credential version 1 |
@@ -52,7 +52,7 @@ Playlist ID có thể đại diện cho từng Source nếu sau này cần crede
 }
 ```
 
-`salt` và `verifier` là chuỗi đã được Credential Engine tạo. Core không tự sinh ngẫu nhiên, không hash, không xác minh mật khẩu. Mỗi credential phải có salt riêng. Không được lưu secret gốc.
+`salt` và `verifier` là Base64/Base64URL do Credential Engine tạo (salt tối thiểu 16 byte; verifier tối thiểu 32 byte). Core không tự sinh ngẫu nhiên, không hash, không xác minh mật khẩu. Mỗi credential phải có salt riêng. Không được lưu secret gốc.
 
 ### Session
 
