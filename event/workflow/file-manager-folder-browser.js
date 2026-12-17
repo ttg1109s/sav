@@ -141,7 +141,7 @@ const workflowFileManagerFolderBrowser = {
         const send = (action) => () => eventBus.send({ router: 'fileManagerFolderBrowser', type: `fileManagerFolderBrowser.tileMenu.${action}.click`, payload: { folderId } });
         const items = [
             { visible: !folderRecord.isReadOnly, icon: FOLDER_ICON_RENAME, name: t('fileManager.song.folderDetail.renameTitle'), callback: send('rename') },
-            { visible: !isActiveFolder, icon: FOLDER_ICON_DELETE, name: t('fileManager.song.btnDeleteFolder'), destructive: true, callback: send('delete') },
+            { visible: !isActiveFolder && !folderRecord.isReadOnly, icon: FOLDER_ICON_DELETE, name: t('fileManager.song.btnDeleteFolder'), destructive: true, callback: send('delete') },
             { visible: true, icon: FOLDER_ICON_FILTER, name: t('fileManager.folderBrowser.tileMenu.filterSettings'), callback: send('filter') },
             { visible: true, icon: FOLDER_ICON_PROPERTIES, name: t('fileManager.folderBrowser.tileMenu.properties'), callback: send('properties') }, // luôn cuối
         ].filter((item) => item.visible);
@@ -191,16 +191,25 @@ const workflowFileManagerFolderBrowser = {
         this._renderList(false);
     },
 
-    /** 'fileManagerFolderBrowser.tileMenu.delete.click' — xác nhận rồi xoá (mục Xoá chỉ hiện khi folder không active). */
+    /** 'fileManagerFolderBrowser.tileMenu.delete.click' — xác nhận rồi xoá (chỉ hiện với folder không active và không Read-only). */
     async deleteFromTileMenu(folderId) {
         const folderRecord = await getFolderRecord(folderId); // service/db.js
         if (!folderRecord) return; // guard: folder vừa bị xoá
+        if (folderRecord.isReadOnly === true) {
+            await alertModal(t('fileManager.folderBrowser.deleteBlockedReadOnly')); // core/modal-choice-ui.js
+            return;
+        }
         const folderType = folderRecord.type || 'song';
         modalChoice( // core/modal-choice-ui.js
             tFormat(`fileManager.song.deleteFolderConfirm${FOLDER_TEXT_SUFFIX_BY_TYPE[folderType]}`, { name: escapeHtml(folderRecord.name) }),
             [
                 { label: t('fileManager.song.btnDeleteFolder'), className: 'flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors', themeKeys: 'btnDestructiveBg btnDestructiveHoverBg textOnAccent', onClick: async () => {
-                    await workflowFolder.remove(folderId, folderType); // event/workflow/folder.js
+                    const result = await workflowFolder.remove(folderId, folderType); // event/workflow/folder.js — DB rechecks Read-only atomically
+                    if (result.status === 'readOnly') {
+                        await alertModal(t('fileManager.folderBrowser.deleteBlockedReadOnly'));
+                        return;
+                    }
+                    if (result.status !== 'ok') return;
                     await this._reloadAllViewIfHiddenDeleted(folderRecord); // xem docstring
                     await this.openList();
                 } }
