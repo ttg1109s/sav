@@ -1449,7 +1449,10 @@ const workflowPlaylist = {
             await workflowPlaylistScope.applyRememberedScope(appState.get('activePlayListFolder')[mediaType], mediaType, onProgress); // event/workflow/playlist-scope.js
             workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
         });
-        if (shieldResult === LOADING_SHIELD_BUSY) return;
+        if (shieldResult === LOADING_SHIELD_BUSY) {
+            if (rememberedFolderId) workflowPassword.cancelPreflight(rememberedFolderId);
+            return;
+        }
         applyPlaylistSourceChrome(t(i18n.placeholderKey), UPLOAD_ACCEPT_BY_SOURCE[mediaType]); // core/playlist/main.js
         await this._persistPlaylistConfig();
     },
