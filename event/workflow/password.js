@@ -21,16 +21,16 @@ const workflowPassword = {
 
     _promptSecret(method, gridSize, confirm) {
         const label = method === 'pin'
-            ? 'PIN (4–64 chữ số):'
+            ? t('password.prompt.pin')
             : method === 'pattern'
-                ? 'Nhập thứ tự ô Pattern theo số 1–' + (gridSize * gridSize) + ', cách nhau bằng dấu phẩy (tối thiểu 4 ô):'
-                : 'Mật khẩu (ít nhất 8 ký tự):';
+                ? tFormat('password.prompt.pattern', { max: gridSize * gridSize })
+                : t('password.prompt.password');
         const raw = window.prompt(label);
         if (raw === null) return null;
         const secret = method === 'pattern' ? this._parsePatternInput(raw, gridSize) : raw;
         if (secret === null) return null;
         if (confirm) {
-            const again = window.prompt('Nhập lại để xác nhận:');
+            const again = window.prompt(t('password.prompt.confirmSecret'));
             if (again === null) return null;
             const second = method === 'pattern' ? this._parsePatternInput(again, gridSize) : again;
             if (JSON.stringify(secret) !== JSON.stringify(second)) return { mismatch: true };
@@ -51,7 +51,7 @@ const workflowPassword = {
         const credential = await this._readCredential(folderId);
         if (!credential) {
             if (folder.passwordProtected === true) {
-                await alertModal('Không tìm thấy thông tin xác thực của thư mục này. Dữ liệu chưa được nạp.');
+                await alertModal(t('password.error.credentialMissing'));
                 return false;
             }
             return true;
@@ -62,7 +62,7 @@ const workflowPassword = {
         if (!input) return false;
         const verified = await verifyPasswordSecret({ record: credential, resource, secret: input.secret });
         if (!verified.valid || !verified.authenticated) {
-            await alertModal(verified.valid ? 'Mật khẩu không chính xác.' : 'Không thể xác minh: ' + verified.error);
+            await alertModal(verified.valid ? t('password.error.invalidSecret') : tFormat('password.error.verificationFailed', { error: verified.error }));
             return false;
         }
         if (policy.mode === 'every-open') {
@@ -76,45 +76,45 @@ const workflowPassword = {
         const folder = await getFolderRecord(folderId);
         if (!folder) return;
         if (folder.passwordProtected === true) {
-            await alertModal('Thư mục đã được bảo vệ bằng mật khẩu.');
+            await alertModal(t('password.error.alreadyProtected'));
             return;
         }
-        const methodInput = window.prompt('Chọn phương thức: password, pin hoặc pattern', 'password');
+        const methodInput = window.prompt(t('password.prompt.method'), 'password');
         if (methodInput === null) return;
         const method = methodInput.trim().toLowerCase();
         if (!['password', 'pin', 'pattern'].includes(method)) {
-            await alertModal('Phương thức không hợp lệ.');
+            await alertModal(t('password.error.invalidMethod'));
             return;
         }
         let patternGridSize = null;
         if (method === 'pattern') {
-            const gridInput = window.prompt('Kích thước lưới Pattern: 3 hoặc 9', '3');
+            const gridInput = window.prompt(t('password.prompt.patternGridSize'), '3');
             if (gridInput === null) return;
             patternGridSize = Number(gridInput);
             if (![3, 9].includes(patternGridSize)) {
-                await alertModal('Kích thước lưới không hợp lệ.');
+                await alertModal(t('password.error.invalidPatternGridSize'));
                 return;
             }
         }
         const entered = this._promptSecret(method, patternGridSize, true);
         if (!entered) return;
         if (entered.mismatch) {
-            await alertModal('Hai lần nhập không khớp.');
+            await alertModal(t('password.error.secretMismatch'));
             return;
         }
-        const policyMode = window.prompt('Chính sách phiên: until-close, timed hoặc every-open', 'until-close');
+        const policyMode = window.prompt(t('password.prompt.sessionPolicy'), 'until-close');
         if (policyMode === null) return;
         let sessionPolicy = { mode: policyMode.trim().toLowerCase() };
         if (!['until-close', 'timed', 'every-open'].includes(sessionPolicy.mode)) {
-            await alertModal('Chính sách phiên không hợp lệ.');
+            await alertModal(t('password.error.invalidSessionPolicy'));
             return;
         }
         if (sessionPolicy.mode === 'timed') {
-            const minutesInput = window.prompt('Thời hạn phiên (phút, 1–1440)', '15');
+            const minutesInput = window.prompt(t('password.prompt.sessionDuration'), '15');
             if (minutesInput === null) return;
             const minutes = Number(minutesInput);
             if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
-                await alertModal('Thời hạn phiên không hợp lệ.');
+                await alertModal(t('password.error.invalidSessionDuration'));
                 return;
             }
             sessionPolicy.timeoutMs = Math.round(minutes * 60000);
@@ -127,7 +127,7 @@ const workflowPassword = {
             patternGridSize,
         });
         if (!generated.valid) {
-            await alertModal('Không thể tạo credential: ' + generated.error);
+            await alertModal(tFormat('password.error.credentialCreationFailed', { error: generated.error }));
             return;
         }
         const built = buildPasswordCredentialRecord({
@@ -140,7 +140,7 @@ const workflowPassword = {
             createdAt: Date.now(),
         });
         if (!built.valid) {
-            await alertModal('Credential không hợp lệ: ' + built.errors.join(', '));
+            await alertModal(tFormat('password.error.invalidCredential', { errors: built.errors.join(', ') }));
             return;
         }
         const protectedState = buildProtectedFolderState(folder);
@@ -148,14 +148,14 @@ const workflowPassword = {
             resource, built.record, protectedState.protectionSnapshot, sessionPolicy
         );
         if (saved.status !== 'ok') {
-            await alertModal('Không thể lưu mật khẩu: ' + saved.status);
+            await alertModal(tFormat('password.error.saveFailed', { status: saved.status }));
             return;
         }
         if (sessionPolicy.mode !== 'every-open') passwordSessionManager.create(resource, sessionPolicy);
         if (appState.get('activePlayListFolder')[folder.type || 'song'] === folderId) {
             appState.set('isActiveFolderReadOnly', true);
         }
-        await alertModal('Đã bật bảo vệ mật khẩu. Folder được đặt Hidden và Read-only.');
+        await alertModal(t('password.success.protectionEnabled'));
         await workflowFileManagerFolderBrowser.openList();
     },
 
@@ -169,7 +169,7 @@ const workflowPassword = {
         const isActiveScope = state.activeMediaSource === mediaType
             && state.activePlayListFolder[mediaType] === normalized.id;
         if (isActiveScope) {
-            const result = await withLoadingShield('Đang khóa thư mục hết hạn phiên...', async () => {
+            const result = await withLoadingShield(t('password.status.expiringSession'), async () => {
                 await workflowPlaylistScope.applyAllSongsScope(mediaType);
             });
             if (result === LOADING_SHIELD_BUSY) {
@@ -179,14 +179,14 @@ const workflowPassword = {
         }
         const visualBgCleared = await workflowVisualBg.clearSourceForProtectedFolder(normalized.id);
         if (isActiveScope || visualBgCleared) {
-            await alertModal('Phiên mở thư mục đã hết hạn. Các nội dung đang dùng Folder này đã được khóa lại.');
+            await alertModal(t('password.notice.sessionExpired'));
         }
     },
 
     async disableFolderPassword(folderId) {
         const credential = await this._readCredential(folderId);
         if (!credential) {
-            await alertModal('Không tìm thấy credential hợp lệ của thư mục.');
+            await alertModal(t('password.error.credentialMissing'));
             return;
         }
         const input = this._promptSecret(credential.method, credential.patternGridSize, false);
@@ -194,19 +194,19 @@ const workflowPassword = {
         const resource = { type: 'folder', id: folderId };
         const verified = await verifyPasswordSecret({ record: credential, resource, secret: input.secret });
         if (!verified.valid || !verified.authenticated) {
-            await alertModal('Mật khẩu không chính xác hoặc credential không hợp lệ.');
+            await alertModal(t('password.error.invalidSecretOrCredential'));
             return;
         }
         const removed = await deleteStoredPasswordCredential(resource);
         if (removed.status !== 'ok') {
-            await alertModal('Không thể gỡ bảo vệ: ' + removed.status);
+            await alertModal(tFormat('password.error.removeFailed', { status: removed.status }));
             return;
         }
         if (appState.get('activePlayListFolder')[removed.folder && removed.folder.type || 'song'] === folderId) {
             appState.set('isActiveFolderReadOnly', removed.folder.isReadOnly === true);
         }
         passwordSessionManager.clear(resource);
-        await alertModal('Đã tắt mật khẩu và khôi phục Hidden/Read-only theo snapshot trước đó.');
+        await alertModal(t('password.success.protectionDisabled'));
         await workflowFileManagerFolderBrowser.openList();
     },
 };
