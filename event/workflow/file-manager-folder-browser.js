@@ -145,7 +145,7 @@ const workflowFileManagerFolderBrowser = {
         const isPasswordProtected = folderRecord.passwordProtected === true;
         const items = [
             { visible: !folderRecord.isReadOnly, icon: FOLDER_ICON_RENAME, name: t('fileManager.song.folderDetail.renameTitle'), callback: send('rename') },
-            { visible: true, icon: FOLDER_ICON_PROPERTIES, name: isPasswordProtected ? 'Tắt mật khẩu' : 'Đặt mật khẩu', callback: () => eventBus.send({ router: 'password', type: isPasswordProtected ? 'password.folder.disable.click' : 'password.folder.enable.click', payload: { folderId } }) },
+            { visible: true, icon: FOLDER_ICON_PROPERTIES, name: isPasswordProtected ? t('password.action.disable') : t('password.action.enable'), callback: () => eventBus.send({ router: 'password', type: isPasswordProtected ? 'password.folder.disable.click' : 'password.folder.enable.click', payload: { folderId } }) },
             { visible: !isActiveFolder && !folderRecord.isReadOnly, icon: FOLDER_ICON_DELETE, name: t('fileManager.song.btnDeleteFolder'), destructive: true, callback: send('delete') },
             { visible: true, icon: FOLDER_ICON_FILTER, name: t('fileManager.folderBrowser.tileMenu.filterSettings'), callback: send('filter') },
             { visible: true, icon: FOLDER_ICON_PROPERTIES, name: t('fileManager.folderBrowser.tileMenu.properties'), callback: send('properties') }, // luôn cuối
@@ -264,7 +264,7 @@ const workflowFileManagerFolderBrowser = {
     /** 'fileManagerFolderBrowser.properties.readOnly.change'. */
     async changeReadOnlyFromProperties(folderId, mediaType, enabled) {
         const result = await workflowFolder.writeSetting(folderId, 'readOnly', enabled); // event/workflow/folder.js
-        if (result.status === 'passwordProtected') await alertModal('Không thể đổi Read-only khi Folder đang được bảo vệ bằng mật khẩu.');
+        if (result.status === 'passwordProtected') await alertModal(t('password.error.readOnlyLocked'));
         if (result.status !== 'ok') return result;
         this._syncActiveFolderReadOnly(folderId, mediaType, enabled);
         return result;
@@ -273,7 +273,7 @@ const workflowFileManagerFolderBrowser = {
     /** 'fileManagerFolderBrowser.properties.hidden.change' — view "Tất cả" đang hiện thì nạp lại ngay. */
     async changeHiddenFromProperties(folderId, mediaType, enabled) {
         const result = await workflowFolder.writeSetting(folderId, 'hidden', enabled); // event/workflow/folder.js
-        if (result.status === 'passwordProtected') await alertModal('Không thể đổi Hidden khi Folder đang được bảo vệ bằng mật khẩu.');
+        if (result.status === 'passwordProtected') await alertModal(t('password.error.hiddenLocked'));
         if (result.status !== 'ok') return result;
         await this._reloadAllViewIfShowing(mediaType);
         return result;
