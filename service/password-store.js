@@ -20,7 +20,7 @@ async function getStoredPasswordCredential(resource) {
     return record;
 }
 
-async function saveStoredPasswordCredential(resource, record, protectionSnapshot) {
+async function saveStoredPasswordCredential(resource, record, protectionSnapshot, sessionPolicy) {
     const validation = validatePasswordResource(resource);
     if (!validation.valid) return { status: 'invalidResource' };
     const checked = validatePasswordCredentialRecord(record);
@@ -28,7 +28,7 @@ async function saveStoredPasswordCredential(resource, record, protectionSnapshot
         || checked.record.resource.id !== validation.resource.id) return { status: 'invalidCredential' };
     const stored = {
         ...checked.record,
-        sessionPolicy: { mode: 'until-close', timeoutMs: null },
+        sessionPolicy: normalizePasswordSessionPolicy(sessionPolicy),
         protectionSnapshot: protectionSnapshot && typeof protectionSnapshot === 'object'
             ? {
                 excludeFromMainPlaylist: protectionSnapshot.excludeFromMainPlaylist === true,
