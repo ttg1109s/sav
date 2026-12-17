@@ -93,8 +93,9 @@ const workflowFolder = {
         return result;
     },
 
-    /** Xoá folder (dọn `meta.folder` của item, folder_song, record, folderIndex, ghi deletedFolderIds). Folder_song đã mất
-     * thì bỏ qua. @param {string} folderId @param {'song'|'video'|'photo'} mediaType */
+    /** Xoá folder; DB transaction từ chối nếu record đang Read-only, trước khi dọn bất kỳ dữ liệu liên quan nào.
+     * @param {string} folderId @param {'song'|'video'|'photo'} mediaType
+     * @returns {Promise<{status: 'ok'|'notFound'|'typeMismatch'|'readOnly', deletedCount?: number}>} */
     async remove(folderId, mediaType) {
         return deleteFolder(folderId, mediaType); // core/file-manager/folder.js — transaction tự đọc và dọn toàn bộ store liên quan
     },
