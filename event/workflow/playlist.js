@@ -1439,12 +1439,13 @@ const workflowPlaylist = {
         if (rememberedFolderId && !(await workflowPassword.ensureFolderAccess(rememberedFolderId, { preflight: true }))) return;
         // 3 Nguồn sinh key cùng kiểu slug filename -> key trùng có thể làm thao tác hàng loạt nhắm nhầm record.
         this._exitSelectionMode();
-        this._dropDomNodesIfSourceChanged(mediaType);
-        appState.set('activeMediaSource', mediaType);
-        console.log(`writer: "switchSource", page: "activeMediaSource", content: "${mediaType}"`);
 
         const i18n = MEDIA_SWITCH_I18N[mediaType];
         const shieldResult = await withLoadingShield(t('playlistView.loading.generic'), async () => {
+            // Mutate source only after the shield is acquired; a busy shield must leave the current source untouched.
+            this._dropDomNodesIfSourceChanged(mediaType);
+            appState.set('activeMediaSource', mediaType);
+            console.log(`writer: "switchSource", page: "activeMediaSource", content: "${mediaType}"`);
             const onProgress = (done, total) => setLoadingShieldText(tFormat(i18n.loadingKey, { done, total })); // core/loading-shield-util.js
             await workflowPlaylistScope.applyRememberedScope(appState.get('activePlayListFolder')[mediaType], mediaType, onProgress); // event/workflow/playlist-scope.js
             workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
