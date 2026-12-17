@@ -70,18 +70,17 @@ Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy
 
 ## Giới hạn bảo mật cần giữ rõ
 
-- Password Core hiện tại chỉ là logic miền thuần; nó chưa cung cấp xác thực mật mã.
+- `core/password.js` vẫn chỉ là logic miền thuần; xác thực mật mã được cung cấp riêng bởi `service/password-crypto.js`.
 - PBKDF2 600.000 vòng là baseline ban đầu, cần benchmark thiết bị mục tiêu trước khi chốt hiệu năng.
 - UI lock / session policy không phải mã hoá dữ liệu. Muốn chống đọc trực tiếp IndexedDB cần một thiết kế mã hoá dữ liệu riêng.
 - Rate limit phải nằm ở lớp điều phối và chỉ là biện pháp tăng chi phí thử đoán trên client; không được coi là rào cản chống người có quyền sửa JavaScript/IndexedDB.
 
 ## Các lớp dự kiến ở giai đoạn sau
 
-1. **Credential Engine** — Web Crypto, random salt, PBKDF2 derive, constant-time verifier comparison và xử lý lỗi secure-context; không đặt trong module thuần này.
-2. **Password Store** — persistence credential + protection snapshot; không lưu secret.
-3. **Session Manager** — RAM-only session, timeout, clear-on-close/reload/background policy.
-4. **Access Policy / Workflow Adapter** — kiểm tra trước khi nạp dữ liệu Folder, khôi phục boot hoặc đổi Source; chưa được triển khai trong commit này.
-5. **UI và Event Bus** — chỉ bắt đầu sau khi API domain và các chính sách nghiệp vụ được duyệt.
+1. **Password Store** — persistence credential + protection snapshot bằng IndexedDB; không lưu secret, cần API transaction nguyên tử.
+2. **Session Manager** — RAM-only session, timeout, clear-on-close/reload/background policy.
+3. **Access Policy / Workflow Adapter** — kiểm tra trước khi nạp dữ liệu Folder, khôi phục boot hoặc đổi Source; phải chặn trước khi nạp Playlist cache.
+4. **UI và Event Bus** — chỉ bắt đầu sau khi API domain và các chính sách nghiệp vụ được duyệt.
 
 
 ## Giai đoạn 2 — Credential Engine
