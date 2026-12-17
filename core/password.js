@@ -199,7 +199,11 @@ function normalizePasswordSessionPolicy(policy) {
 
 /** Pure — xác định session có quyền mở đúng resource không; session luôn gắn resource type + ID. */
 function isPasswordSessionValid(session, resource, now, policy) {
-    const target = resource && typeof resource === 'object' ? resource : {};
+    const input = resource && typeof resource === 'object' ? resource : {};
+    const target = {
+        type: typeof input.type === 'string' ? input.type.trim().toLowerCase() : '',
+        id: typeof input.id === 'string' ? input.id.trim() : '',
+    };
     const current = session && typeof session === 'object' ? session : {};
     const options = policy && typeof policy === 'object' ? policy : {};
     const mode = PASSWORD_CORE_SESSION_MODES.includes(options.mode) ? options.mode : 'until-close';
