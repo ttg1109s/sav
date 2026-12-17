@@ -455,7 +455,9 @@ const workflowVisualBg = {
     async _readGroupMultiOriginKeys(type, originId) {
         const merged = [];
         for (const folderId of decodeVisualBgMultiOriginId(originId)) {
-            if (!(await workflowPassword.ensureFolderAccess(folderId))) return null;
+            const preauthorized = this._authorizedFolderIds && this._authorizedFolderIds.has(folderId);
+            if (preauthorized) this._authorizedFolderIds.delete(folderId);
+            else if (!(await workflowPassword.ensureFolderAccess(folderId))) return null;
             const map = await getFolderSongMap(folderId); // service/db.js
             merged.push(...(await this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []))); // core/file-manager/folder.js
         }
@@ -1073,16 +1075,16 @@ const workflowVisualBg = {
     /** Commit picker Thư mục — `folderIds` theo đúng thứ tự chọn thành 1 nguồn 'groupMulti'. */
     async _commitFolderMultiSelection(folderIds, type) {
         if (!folderIds || folderIds.length === 0) return;
-        const authorized = [];
         for (const folderId of folderIds) {
-            if (!(await workflowPassword.ensureFolderAccess(folderId, { preflight: true }))) {
-                authorized.forEach((id) => workflowPassword.cancelPreflight(id));
-                return;
-            }
-            authorized.push(folderId);
+            if (!(await workflowPassword.ensureFolderAccess(folderId))) return;
         }
+        this._authorizedFolderIds = new Set(folderIds);
         this._resetSourceForType(type);
-        const result = await this._resolveAndCommitSource('groupMulti', encodeVisualBgMultiOriginId(folderIds));
-        await this._showCommitResultModal(result);
+        try {
+            const result = await this._resolveAndCommitSource('groupMulti', encodeVisualBgMultiOriginId(folderIds));
+            await this._showCommitResultModal(result);
+        } finally {
+            this._authorizedFolderIds.clear();
+        }
     },
 };
