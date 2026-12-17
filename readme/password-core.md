@@ -1,0 +1,84 @@
+# Password Core — nền tảng nghiệp vụ
+
+## Phạm vi giai đoạn 1
+
+`core/password.js` là module domain thuần. Module được nạp trong `index.html` sau `core/file-manager/folder.js` và trước các Workflow. Giai đoạn này **không** triển khai UI, Event Bus, Listener, Router, Workflow, IndexedDB hay thao tác mật mã.
+
+Bất biến thiết kế:
+
+- Hàm nhận toàn bộ dữ liệu qua tham số; không đọc `appState`, DOM, storage, DB, thời gian hệ thống hoặc môi trường.
+- Cùng input luôn cho cùng output; thời gian hiện tại phải được caller truyền vào.
+- Không nhận Folder name làm định danh. Resource dùng `{ type, id }`; Folder dùng ID ổn định.
+- Session gắn chặt với resource type + resource ID; xác thực Folder A không mở Folder B.
+- Không có plaintext secret trong credential record.
+- Core chỉ kiểm tra cấu trúc metadata. Sinh salt, dẫn xuất verifier, so sánh verifier và persistence thuộc các lớp riêng ở giai đoạn sau.
+
+## Các nhóm hàm hiện có
+
+| Nhóm | Hàm | Trách nhiệm |
+|---|---|---|
+| Resource | `normalizePasswordResource`, `validatePasswordResource` | Chuẩn hoá và kiểm tra resource `folder` / `playlist` / `app` |
+| Secret | `validatePasswordSecret`, `validatePinSecret`, `validatePatternSecret`, `validatePasswordSecretByMethod` | Kiểm tra Password, PIN, Pattern |
+| Pattern | `serializePatternSecret` | Biểu diễn Pattern ổn định trước khi đưa sang Credential Engine |
+| KDF | `validatePasswordKdf` | Chỉ chấp nhận PBKDF2-HMAC-SHA-256 từ 600.000 đến 2.000.000 vòng |
+| Credential | `buildPasswordCredentialRecord`, `validatePasswordCredentialRecord` | Tạo/kiểm tra cấu trúc credential version 1 |
+| Folder policy | `buildProtectedFolderState`, `buildUnprotectedFolderPatch` | Lưu snapshot Hidden/Read-only và tạo patch khôi phục |
+| Session | `normalizePasswordSessionPolicy`, `buildPasswordSession`, `isPasswordSessionValid`, `evaluatePasswordAccess` | Chính sách phiên và quyết định có cần xác thực |
+
+## Quy ước dữ liệu
+
+### Resource
+
+```js
+{ type: 'folder', id: 'folder-id-song' }
+{ type: 'playlist', id: 'song' }
+{ type: 'app', id: 'main' }
+```
+
+Playlist ID có thể đại diện cho từng Source nếu sau này cần credential riêng theo Source. Không suy diễn quyền giữa các resource.
+
+### Credential record
+
+```js
+{
+  schemaVersion: 1,
+  resource: { type: 'folder', id: 'folder-id-song' },
+  method: 'password' | 'pin' | 'pattern',
+  patternGridSize: 3 | 9 | null,
+  kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: 600000 },
+  salt: '<base64>',
+  verifier: '<base64>',
+  createdAt: 0
+}
+```
+
+`salt` và `verifier` là chuỗi đã được Credential Engine tạo. Core không tự sinh ngẫu nhiên, không hash, không xác minh mật khẩu. Mỗi credential phải có salt riêng. Không được lưu secret gốc.
+
+### Session
+
+Session chỉ nên tồn tại trong RAM ở lớp Session Manager. Với `until-close`, `expiresAt` là `null`; với `timed`, `expiresAt` là thời điểm hết hạn tuyệt đối do Core tính từ `authenticatedAt`; `every-open` không tạo session có thể tái sử dụng. Đóng/reload app phải xóa toàn bộ session ở lớp quản lý phiên.
+
+### Folder protection snapshot
+
+Khi bật bảo vệ, caller lưu `protectionSnapshot` trước khi ép:
+
+```js
+{ excludeFromMainPlaylist: true, isReadOnly: true }
+```
+
+Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy đoán trạng thái cũ. Việc ghi snapshot và patch phải được thực hiện nguyên tử ở tầng DB sau này.
+
+## Giới hạn bảo mật cần giữ rõ
+
+- Password Core hiện tại chỉ là logic miền thuần; nó chưa cung cấp xác thực mật mã.
+- PBKDF2 600.000 vòng là baseline ban đầu, cần benchmark thiết bị mục tiêu trước khi chốt hiệu năng.
+- UI lock / session policy không phải mã hoá dữ liệu. Muốn chống đọc trực tiếp IndexedDB cần một thiết kế mã hoá dữ liệu riêng.
+- Rate limit phải nằm ở lớp điều phối và chỉ là biện pháp tăng chi phí thử đoán trên client; không được coi là rào cản chống người có quyền sửa JavaScript/IndexedDB.
+
+## Các lớp dự kiến ở giai đoạn sau
+
+1. **Credential Engine** — Web Crypto, random salt, PBKDF2 derive, constant-time verifier comparison và xử lý lỗi secure-context; không đặt trong module thuần này.
+2. **Password Store** — persistence credential + protection snapshot; không lưu secret.
+3. **Session Manager** — RAM-only session, timeout, clear-on-close/reload/background policy.
+4. **Access Policy / Workflow Adapter** — kiểm tra trước khi nạp dữ liệu Folder, khôi phục boot hoặc đổi Source; chưa được triển khai trong commit này.
+5. **UI và Event Bus** — chỉ bắt đầu sau khi API domain và các chính sách nghiệp vụ được duyệt.
