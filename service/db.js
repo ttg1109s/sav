@@ -565,6 +565,85 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
         function setMeta(key, value) { return idbKeyval.set(key, value, metaStore); }
         function delMeta(key) { return idbKeyval.del(key, metaStore); }
 
+        /**
+         * Password protection persistence. Credential + Folder flags are committed atomically
+         * across existing stores; no schema upgrade is required.
+         */
+        function getPasswordCredentialRecord(resourceKey) {
+            return getMeta('passwordCredential:' + resourceKey);
+        }
+
+        function saveFolderPasswordCredentialAtomic(folderId, credential) {
+            return makeMultiStoreAccessor(['folders', 'meta'])('readwrite', (tx) => {
+                const folders = tx.objectStore('folders');
+                const meta = tx.objectStore('meta');
+                const result = { status: 'notFound', folderId };
+                const request = folders.get(folderId);
+                request.onerror = () => tx.abort();
+                request.onsuccess = () => {
+                    const folder = request.result;
+                    if (!folder) return;
+                    const snapshot = credential && credential.protectionSnapshot;
+                    if (!snapshot || typeof snapshot !== 'object') {
+                        result.status = 'invalidSnapshot';
+                        tx.abort();
+                        return;
+                    }
+                    const nextFolder = {
+                        ...folder,
+                        excludeFromMainPlaylist: true,
+                        isReadOnly: true,
+                        passwordProtected: true,
+                    };
+                    folders.put(nextFolder, folderId);
+                    meta.put(credential, 'passwordCredential:folder:' + folderId);
+                    result.status = 'ok';
+                    result.folder = nextFolder;
+                };
+                return _awaitTx(tx, result);
+            });
+        }
+
+        function removeFolderPasswordCredentialAtomic(folderId) {
+            return makeMultiStoreAccessor(['folders', 'meta'])('readwrite', (tx) => {
+                const folders = tx.objectStore('folders');
+                const meta = tx.objectStore('meta');
+                const result = { status: 'notFound', folderId };
+                const folderRequest = folders.get(folderId);
+                const credentialRequest = meta.get('passwordCredential:folder:' + folderId);
+                let folderReady = false;
+                let credentialReady = false;
+                let folder;
+                let credential;
+                const finish = () => {
+                    if (!folderReady || !credentialReady) return;
+                    if (!folder) { result.status = 'notFound'; return; }
+                    if (!credential || !credential.protectionSnapshot) { result.status = 'notProtected'; return; }
+                    const snapshot = credential.protectionSnapshot;
+                    const nextFolder = {
+                        ...folder,
+                        excludeFromMainPlaylist: snapshot.excludeFromMainPlaylist === true,
+                        isReadOnly: snapshot.isReadOnly === true,
+                    };
+                    delete nextFolder.passwordProtected;
+                    folders.put(nextFolder, folderId);
+                    meta.delete('passwordCredential:folder:' + folderId);
+                    result.status = 'ok';
+                    result.folder = nextFolder;
+                };
+                folderRequest.onerror = () => tx.abort();
+                credentialRequest.onerror = () => tx.abort();
+                folderRequest.onsuccess = () => { folder = folderRequest.result; folderReady = true; finish(); };
+                credentialRequest.onsuccess = () => { credential = credentialRequest.result; credentialReady = true; finish(); };
+                return _awaitTx(tx, result);
+            });
+        }
+
+        function removePasswordCredential(resourceKey) {
+            return delMeta('passwordCredential:' + resourceKey);
+        }
+
+
         // MỚI (10/07/2026) — encodeSongKeyForUrl()/decodeSongKeyFromUrl() (mã hoá songKey nhét vào
         // `?song=` của subtitle-editor.html) TỪNG SỐNG Ở ĐÂY, ĐÃ TÁCH RIÊNG (phản hồi Giang) sang
         // service/song-key-cipher.js — file db.js này CHỈ còn thuần truy cập IndexedDB, không lẫn
