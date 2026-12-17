@@ -10,7 +10,7 @@
  *     - type: 'song'|'video'|'photo', gán lúc tạo. Folder cũ có thể `type` null -> đọc là 'song'.
  *     - excludeFromMainPlaylist (Hidden, vắng = false): item bị loại khỏi view "Tất cả" và khỏi picker
  *       chọn ảnh/video; không ảnh hưởng view Scope của chính folder đó.
- *     - isReadOnly (vắng = false): chặn thêm/gỡ item + đổi tên; KHÔNG chặn xoá folder.
+ *     - isReadOnly (vắng = false): chặn thêm/gỡ item + đổi tên + xoá folder.
  *     - applyFilter (vắng = TRUE — đọc bằng `!== false`) + filterConfig (null = chưa cấu hình, cùng
  *       shape `playlistFilterConfig[mediaType]`) — công thức áp: event/workflow/playlist-scope.js::applyFolderScope().
  *   folder_song : { [folderId]: { list: [key|null, ...], empty: number } } — gỡ item = tombstone null
@@ -183,10 +183,10 @@ async function renameFolder(folderId, newName) {
 /**
  * Xoá folder atomically; DB scan media metadata của đúng type để dọn cả tham chiếu stale không có trong folder_song.
  * @param {string} folderId @param {'song'|'video'|'photo'} mediaType
- * @returns {Promise<{status: 'ok'|'notFound'|'typeMismatch', deletedCount?: number}>}
+ * @returns {Promise<{status: 'ok'|'notFound'|'typeMismatch'|'readOnly', deletedCount?: number}>}
  */
 async function deleteFolder(folderId, mediaType) {
-    return deleteFolderAtomic(folderId, mediaType); // service/db.js — dọn metadata/map/record/index/tombstone trong 1 transaction
+    return deleteFolderAtomic(folderId, mediaType); // service/db.js — kiểm tra Read-only + dọn metadata/map/record/index/tombstone trong 1 transaction
 }
 
 /**
