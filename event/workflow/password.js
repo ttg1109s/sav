@@ -166,15 +166,21 @@ const workflowPassword = {
         if (!folder) return;
         const mediaType = folder.type || 'song';
         const state = appState.get(['activeMediaSource', 'activePlayListFolder']);
-        if (state.activeMediaSource !== mediaType || state.activePlayListFolder[mediaType] !== normalized.id) return;
-        const result = await withLoadingShield('Đang khóa thư mục hết hạn phiên...', async () => {
-            await workflowPlaylistScope.applyAllSongsScope(mediaType);
-        });
-        if (result === LOADING_SHIELD_BUSY) {
-            taskManager.once(() => this.handleSessionExpired(normalized), 1000, 'passwordSessionExpiryRetry');
-            return;
+        const isActiveScope = state.activeMediaSource === mediaType
+            && state.activePlayListFolder[mediaType] === normalized.id;
+        if (isActiveScope) {
+            const result = await withLoadingShield('Đang khóa thư mục hết hạn phiên...', async () => {
+                await workflowPlaylistScope.applyAllSongsScope(mediaType);
+            });
+            if (result === LOADING_SHIELD_BUSY) {
+                taskManager.once(() => this.handleSessionExpired(normalized), 1000, 'passwordSessionExpiryRetry');
+                return;
+            }
         }
-        await alertModal('Phiên mở thư mục đã hết hạn. Thư mục đã được khóa lại.');
+        const visualBgCleared = await workflowVisualBg.clearSourceForProtectedFolder(normalized.id);
+        if (isActiveScope || visualBgCleared) {
+            await alertModal('Phiên mở thư mục đã hết hạn. Các nội dung đang dùng Folder này đã được khóa lại.');
+        }
     },
 
     async disableFolderPassword(folderId) {
