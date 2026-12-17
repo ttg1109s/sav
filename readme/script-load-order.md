@@ -577,7 +577,7 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 304. `event/workflow/video-motion-surface.js`
 305. `event/workflow/player-display-settings.js`
 306. `event/workflow/pagination.js`
-307. `event/workflow/visual-bg-common.js`
+307. `event/workflow/visual-bg-common.js` — Folder origin cần `workflowPassword` (event/workflow/password.js) khi chạy.
 308. `event/workflow/visual-bg-video.js` — cần: `event/workflow/visual-bg-common.js` (workflowVisualBg)
 309. `event/workflow/visual-bg-photo.js` — cần: `event/workflow/visual-bg-common.js` (workflowVisualBg)
 310. `event/router/visual-bg.js` — cần: `event/bus.js` (eventBus)
