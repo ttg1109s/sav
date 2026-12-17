@@ -143,6 +143,9 @@ const workflowPassword = {
             return;
         }
         if (sessionPolicy.mode !== 'every-open') passwordSessionManager.create(resource, sessionPolicy);
+        if (appState.get('activePlayListFolder')[folder.type || 'song'] === folderId) {
+            appState.set('isActiveFolderReadOnly', true);
+        }
         await alertModal('Đã bật bảo vệ mật khẩu. Folder được đặt Hidden và Read-only.');
         await workflowFileManagerFolderBrowser.openList();
     },
@@ -165,6 +168,9 @@ const workflowPassword = {
         if (removed.status !== 'ok') {
             await alertModal('Không thể gỡ bảo vệ: ' + removed.status);
             return;
+        }
+        if (appState.get('activePlayListFolder')[removed.folder && removed.folder.type || 'song'] === folderId) {
+            appState.set('isActiveFolderReadOnly', removed.folder.isReadOnly === true);
         }
         passwordSessionManager.clear(resource);
         await alertModal('Đã tắt mật khẩu và khôi phục Hidden/Read-only theo snapshot trước đó.');
