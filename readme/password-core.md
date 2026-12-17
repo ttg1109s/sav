@@ -143,7 +143,8 @@ if (result.valid && result.authenticated) {
 
 ### Access Gate
 
-- Folder Browser xác thực trước khi lưu scope và trước khi nạp Playlist cache.
+- Folder Browser xác thực trước khi lưu scope, đọc thuộc tính/dung lượng và xuất ZIP; thao tác sửa Hidden/Read-only bị chặn khi Password đang bật.
+- Visual Background xác thực khi chọn hoặc làm tươi nguồn Folder; nguồn Visual Background tham chiếu Folder được bảo vệ bị gỡ khỏi cấu hình khi boot lại hoặc khi phiên timed hết hạn.
 - Chuyển Source xác thực Folder được nhớ trước khi thay đổi Source; hủy xác thực thì Source hiện tại không đổi.
 - Boot xác thực Folder được nhớ trước khi khôi phục cache. Nếu hủy, app hiển thị scope toàn thư viện (Hidden Folder vẫn bị loại khỏi danh sách chính) và giữ ID Folder đã nhớ trong metadata để lần boot sau hỏi lại.
 - Gate được đặt ngay đầu `applyFolderScope()`, trước `loadPlaylistCacheForSource()`; đây là điểm bảo vệ quan trọng nhất chống nạp cache trước xác thực.
