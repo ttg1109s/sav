@@ -3,6 +3,7 @@
  * UI hiện dùng hộp thoại prompt của trình duyệt; secret chỉ tồn tại trong stack của thao tác.
  */
 const workflowPassword = {
+    _oneShotAuthorizations: new Set(),
     async _readCredential(folderId) {
         return getStoredPasswordCredential({ type: 'folder', id: folderId });
     },
@@ -33,7 +34,12 @@ const workflowPassword = {
         return { secret };
     },
 
-    async ensureFolderAccess(folderId) {
+    async ensureFolderAccess(folderId, options) {
+        const resourceKey = 'folder:' + folderId;
+        if (this._oneShotAuthorizations.has(resourceKey)) {
+            this._oneShotAuthorizations.delete(resourceKey);
+            return true;
+        }
         const folder = await getFolderRecord(folderId);
         if (!folder) return false;
         const resource = { type: 'folder', id: folderId };
@@ -54,7 +60,10 @@ const workflowPassword = {
             await alertModal(verified.valid ? 'Mật khẩu không chính xác.' : 'Không thể xác minh: ' + verified.error);
             return false;
         }
-        if (policy.mode === 'every-open') return true;
+        if (policy.mode === 'every-open') {
+            if (options && options.preflight === true) this._oneShotAuthorizations.add(resourceKey);
+            return true;
+        }
         return passwordSessionManager.create(resource, policy).valid;
     },
 
