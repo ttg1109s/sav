@@ -139,8 +139,10 @@ const workflowFileManagerFolderBrowser = {
         const mediaType = folderRecord.type || 'song';
         const isActiveFolder = folderId === appState.get('activePlayListFolder')[mediaType];
         const send = (action) => () => eventBus.send({ router: 'fileManagerFolderBrowser', type: `fileManagerFolderBrowser.tileMenu.${action}.click`, payload: { folderId } });
+        const isPasswordProtected = folderRecord.passwordProtected === true;
         const items = [
             { visible: !folderRecord.isReadOnly, icon: FOLDER_ICON_RENAME, name: t('fileManager.song.folderDetail.renameTitle'), callback: send('rename') },
+            { visible: true, icon: FOLDER_ICON_PROPERTIES, name: isPasswordProtected ? 'Tắt mật khẩu' : 'Đặt mật khẩu', callback: () => eventBus.send({ router: 'password', type: isPasswordProtected ? 'password.folder.disable.click' : 'password.folder.enable.click', payload: { folderId } }) },
             { visible: !isActiveFolder && !folderRecord.isReadOnly, icon: FOLDER_ICON_DELETE, name: t('fileManager.song.btnDeleteFolder'), destructive: true, callback: send('delete') },
             { visible: true, icon: FOLDER_ICON_FILTER, name: t('fileManager.folderBrowser.tileMenu.filterSettings'), callback: send('filter') },
             { visible: true, icon: FOLDER_ICON_PROPERTIES, name: t('fileManager.folderBrowser.tileMenu.properties'), callback: send('properties') }, // luôn cuối
