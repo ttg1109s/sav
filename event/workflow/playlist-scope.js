@@ -136,7 +136,7 @@ const workflowPlaylistScope = {
             { authorization: accessOptions && accessOptions.authorization }
         );
         if (!access.authorized) return { status: 'locked' };
-        if (!(accessOptions && accessOptions.authorization)) workflowPassword.releaseAuthorization(access);
+        if (access.reason !== 'sharedAuthorization') workflowPassword.releaseAuthorization(access);
         await this.loadPlaylistCacheForSource(mediaType, folderId, progress.onProgress);
         const { activePlayListFolder, playlistCache, mediaStatsMap, playlistFilterAppliesToFolder, playlistFilterConfig } = appState.get([
             'activePlayListFolder', 'playlistCache', 'mediaStatsMap', 'playlistFilterAppliesToFolder', 'playlistFilterConfig',

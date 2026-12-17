@@ -123,6 +123,7 @@ const workflowPassword = (() => {
     async function verify(resource, secret) {
         const state = await getStatus(resource);
         if (state.status === 'notFound') return { valid: false, authenticated: false, error: 'resourceNotFound' };
+        if (state.credentialStatus === 'invalid') return { valid: false, authenticated: false, error: 'invalidCredential' };
         if (!state.credential) return { valid: false, authenticated: false, error: 'credentialMissing' };
         return verifyPasswordSecret({ record: state.credential, resource: state.resource, secret });
     }

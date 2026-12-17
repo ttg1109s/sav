@@ -466,7 +466,7 @@ const workflowVisualBg = {
                 const map = await getFolderSongMap(folderId); // service/db.js
                 merged.push(...(await this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []))); // core/file-manager/folder.js
             } finally {
-                if (!sharedAuthorization) workflowPassword.releaseAuthorization(access);
+                if (access.reason !== 'sharedAuthorization') workflowPassword.releaseAuthorization(access);
             }
         }
         return merged;
