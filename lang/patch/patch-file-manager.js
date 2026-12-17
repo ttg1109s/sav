@@ -255,6 +255,24 @@ const LANG_PATCH_FILE_MANAGER = {
     // khi folder đang active (openTileActionsMenu()), không còn thông báo chặn nào để hiển thị.,
 
     // Password protection — English is the canonical default language.
+    // Password method UI — static visual components; no setup flow or event wiring.
+    'password.ui.title': 'Password methods',
+    'password.ui.subtitle': 'Preview of the three credential interfaces supported by Audivis.',
+    'password.ui.method.password': 'Password',
+    'password.ui.method.password.description': 'A text-based secret entered in a masked field.',
+    'password.ui.method.pin': 'PIN',
+    'password.ui.method.pin.description': 'A numeric code entered using a keypad.',
+    'password.ui.method.pattern': 'Pattern',
+    'password.ui.method.pattern.description': 'A connected sequence of points on a grid.',
+    'password.ui.password.fieldLabel': 'Password',
+    'password.ui.password.hint': 'Text password · minimum 8 characters',
+    'password.ui.pin.hint': 'Numeric PIN · 4–64 digits',
+    'password.ui.pattern.previewLabel': 'Pattern grid preview',
+    'password.ui.pattern.size3': '3 × 3 grid',
+    'password.ui.pattern.size9': '9 × 9 grid',
+    'password.ui.pattern.hint': 'Pattern · connect at least 4 points',
+    'password.ui.previewOnly': 'Static UI preview — input and actions are not enabled.'
+
     'password.action.enable': 'Set password',
     'password.action.disable': 'Remove password',
     'password.prompt.pin': 'PIN (4–64 digits):',
