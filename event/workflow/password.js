@@ -100,6 +100,10 @@ const workflowPassword = {
         const policyMode = window.prompt('Chính sách phiên: until-close, timed hoặc every-open', 'until-close');
         if (policyMode === null) return;
         let sessionPolicy = { mode: policyMode.trim().toLowerCase() };
+        if (!['until-close', 'timed', 'every-open'].includes(sessionPolicy.mode)) {
+            await alertModal('Chính sách phiên không hợp lệ.');
+            return;
+        }
         if (sessionPolicy.mode === 'timed') {
             const minutesInput = window.prompt('Thời hạn phiên (phút, 1–1440)', '15');
             if (minutesInput === null) return;
