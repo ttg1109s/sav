@@ -7,13 +7,38 @@ const workflowPassword = {
         return getStoredPasswordCredential({ type: 'folder', id: folderId });
     },
 
+    _parsePatternInput(raw, gridSize) {
+        if (typeof raw !== 'string') return null;
+        const parts = raw.trim().split(/[\\s,;]+/).filter(Boolean);
+        if (parts.length < 4 || parts.some((part) => !/^\\d+$/.test(part))) return null;
+        return parts.map((part) => Number(part) - 1);
+    },
+
+    _promptSecret(method, gridSize, confirm) {
+        const label = method === 'pin'
+            ? 'PIN (4–64 chữ số):'
+            : method === 'pattern'
+                ? 'Nhập thứ tự ô Pattern theo số 1–' + (gridSize * gridSize) + ', cách nhau bằng dấu phẩy (tối thiểu 4 ô):'
+                : 'Mật khẩu (ít nhất 8 ký tự):';
+        const raw = window.prompt(label);
+        if (raw === null) return null;
+        const secret = method === 'pattern' ? this._parsePatternInput(raw, gridSize) : raw;
+        if (secret === null) return null;
+        if (confirm) {
+            const again = window.prompt('Nhập lại để xác nhận:');
+            if (again === null) return null;
+            const second = method === 'pattern' ? this._parsePatternInput(again, gridSize) : again;
+            if (JSON.stringify(secret) !== JSON.stringify(second)) return { mismatch: true };
+        }
+        return { secret };
+    },
+
     async ensureFolderAccess(folderId) {
         const folder = await getFolderRecord(folderId);
         if (!folder) return false;
         const resource = { type: 'folder', id: folderId };
         const credential = await this._readCredential(folderId);
         if (!credential) {
-            // Credential bị mất nhưng cờ bảo vệ còn tồn tại: fail closed, không nạp cache.
             if (folder.passwordProtected === true) {
                 await alertModal('Không tìm thấy thông tin xác thực của thư mục này. Dữ liệu chưa được nạp.');
                 return false;
@@ -22,19 +47,14 @@ const workflowPassword = {
         }
         const policy = credential.sessionPolicy || { mode: 'until-close' };
         if (passwordSessionManager.isValid(resource, policy)) return true;
-        if (credential.method === 'pattern') {
-            await alertModal('Thư mục đang dùng Pattern nhưng giao diện xác thực Pattern chưa được bật. Không thể mở thư mục.');
+        const input = this._promptSecret(credential.method, credential.patternGridSize, false);
+        if (!input) return false;
+        const verified = await verifyPasswordSecret({ record: credential, resource, secret: input.secret });
+        if (!verified.valid || !verified.authenticated) {
+            await alertModal(verified.valid ? 'Mật khẩu không chính xác.' : 'Không thể xác minh: ' + verified.error);
             return false;
         }
-        const secret = window.prompt(credential.method === 'pin'
-            ? 'Nhập PIN để mở thư mục:'
-            : 'Nhập mật khẩu để mở thư mục:');
-        if (secret === null) return false;
-        const result = await verifyPasswordSecret({ record: credential, resource, secret });
-        if (!result.valid || !result.authenticated) {
-            await alertModal(result.valid ? 'Mật khẩu không chính xác.' : 'Không thể xác minh mật khẩu: ' + result.error);
-            return false;
-        }
+        if (policy.mode === 'every-open') return true;
         return passwordSessionManager.create(resource, policy).valid;
     },
 
@@ -45,57 +65,89 @@ const workflowPassword = {
             await alertModal('Thư mục đã được bảo vệ bằng mật khẩu.');
             return;
         }
-        const secret = window.prompt('Tạo mật khẩu cho thư mục (ít nhất 8 ký tự):');
-        if (secret === null) return;
-        const confirmSecret = window.prompt('Nhập lại mật khẩu để xác nhận:');
-        if (confirmSecret === null) return;
-        if (secret !== confirmSecret) {
-            await alertModal('Hai lần nhập mật khẩu không khớp.');
+        const methodInput = window.prompt('Chọn phương thức: password, pin hoặc pattern', 'password');
+        if (methodInput === null) return;
+        const method = methodInput.trim().toLowerCase();
+        if (!['password', 'pin', 'pattern'].includes(method)) {
+            await alertModal('Phương thức không hợp lệ.');
             return;
         }
+        let patternGridSize = null;
+        if (method === 'pattern') {
+            const gridInput = window.prompt('Kích thước lưới Pattern: 3 hoặc 9', '3');
+            if (gridInput === null) return;
+            patternGridSize = Number(gridInput);
+            if (![3, 9].includes(patternGridSize)) {
+                await alertModal('Kích thước lưới không hợp lệ.');
+                return;
+            }
+        }
+        const entered = this._promptSecret(method, patternGridSize, true);
+        if (!entered) return;
+        if (entered.mismatch) {
+            await alertModal('Hai lần nhập không khớp.');
+            return;
+        }
+        const policyMode = window.prompt('Chính sách phiên: until-close, timed hoặc every-open', 'until-close');
+        if (policyMode === null) return;
+        let sessionPolicy = { mode: policyMode.trim().toLowerCase() };
+        if (sessionPolicy.mode === 'timed') {
+            const minutesInput = window.prompt('Thời hạn phiên (phút, 1–1440)', '15');
+            if (minutesInput === null) return;
+            const minutes = Number(minutesInput);
+            if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
+                await alertModal('Thời hạn phiên không hợp lệ.');
+                return;
+            }
+            sessionPolicy.timeoutMs = Math.round(minutes * 60000);
+        }
+        sessionPolicy = normalizePasswordSessionPolicy(sessionPolicy);
         const resource = { type: 'folder', id: folderId };
-        const generated = await createPasswordVerifier({ method: 'password', secret });
+        const generated = await createPasswordVerifier({
+            method,
+            secret: entered.secret,
+            patternGridSize,
+        });
         if (!generated.valid) {
-            await alertModal('Không thể tạo mật khẩu: ' + generated.error);
+            await alertModal('Không thể tạo credential: ' + generated.error);
             return;
         }
         const built = buildPasswordCredentialRecord({
             resource,
             method: generated.method,
+            patternGridSize: generated.patternGridSize,
             kdf: generated.kdf,
             salt: generated.salt,
             verifier: generated.verifier,
             createdAt: Date.now(),
         });
         if (!built.valid) {
-            await alertModal('Dữ liệu mật khẩu không hợp lệ: ' + built.errors.join(', '));
+            await alertModal('Credential không hợp lệ: ' + built.errors.join(', '));
             return;
         }
         const protectedState = buildProtectedFolderState(folder);
-        const saved = await saveStoredPasswordCredential(resource, built.record, protectedState.protectionSnapshot);
+        const saved = await saveStoredPasswordCredential(
+            resource, built.record, protectedState.protectionSnapshot, sessionPolicy
+        );
         if (saved.status !== 'ok') {
-            await alertModal('Không thể lưu mật khẩu cho thư mục: ' + saved.status);
+            await alertModal('Không thể lưu mật khẩu: ' + saved.status);
             return;
         }
-        passwordSessionManager.create(resource, { mode: 'until-close' });
-        await alertModal('Đã bật mật khẩu. Thư mục đồng thời được đặt Hidden và Read-only.');
+        if (sessionPolicy.mode !== 'every-open') passwordSessionManager.create(resource, sessionPolicy);
+        await alertModal('Đã bật bảo vệ mật khẩu. Folder được đặt Hidden và Read-only.');
         await workflowFileManagerFolderBrowser.openList();
     },
 
     async disableFolderPassword(folderId) {
         const credential = await this._readCredential(folderId);
         if (!credential) {
-            await alertModal('Thư mục không có thông tin mật khẩu hợp lệ.');
+            await alertModal('Không tìm thấy credential hợp lệ của thư mục.');
             return;
         }
-        if (credential.method === 'pattern') {
-            await alertModal('Không thể tắt bằng hộp thoại hiện tại vì credential dùng Pattern.');
-            return;
-        }
-        const secret = window.prompt('Nhập mật khẩu hiện tại để tắt bảo vệ:');
-        if (secret === null) return;
+        const input = this._promptSecret(credential.method, credential.patternGridSize, false);
+        if (!input) return;
         const resource = { type: 'folder', id: folderId };
-        const verified = await verifyPasswordSecret({ record: credential, resource, secret });
+        const verified = await verifyPasswordSecret({ record: credential, resource, secret: input.secret });
         if (!verified.valid || !verified.authenticated) {
             await alertModal('Mật khẩu không chính xác hoặc credential không hợp lệ.');
             return;
@@ -106,7 +158,7 @@ const workflowPassword = {
             return;
         }
         passwordSessionManager.clear(resource);
-        await alertModal('Đã tắt mật khẩu và khôi phục trạng thái Hidden/Read-only trước đó.');
+        await alertModal('Đã tắt mật khẩu và khôi phục Hidden/Read-only theo snapshot trước đó.');
         await workflowFileManagerFolderBrowser.openList();
     },
 };
