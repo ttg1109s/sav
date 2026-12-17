@@ -74,17 +74,6 @@ function validatePatternSecret(nodes, gridSize) {
     return { valid: errors.length === 0, errors, gridSize };
 }
 
-/** Pure — kiểm tra secret theo method; patternGridSize chỉ có ý nghĩa với pattern. */
-function validatePasswordSecretByMethod(method, secret, options) {
-    if (method === 'password') return validatePasswordSecret(secret);
-    if (method === 'pin') return validatePinSecret(secret, options);
-    if (method === 'pattern') {
-        const value = secret && typeof secret === 'object' ? secret : {};
-        return validatePatternSecret(value.nodes, value.gridSize);
-    }
-    return { valid: false, errors: ['unsupportedCredentialMethod'] };
-}
-
 /** Pure — serialize pattern ổn định để tầng Credential Engine dẫn xuất verifier. */
 function serializePatternSecret(nodes, gridSize) {
     const result = validatePatternSecret(nodes, gridSize);
@@ -110,20 +99,20 @@ function validatePasswordKdf(kdf) {
 /** Pure — dựng metadata credential từ salt/verifier đã được Credential Engine tạo; không chứa secret gốc. */
 function buildPasswordCredentialRecord(input) {
     const value = input && typeof input === 'object' ? input : {};
-    const resourceResult = validatePasswordResource(value.resource);
-    const kdfResult = validatePasswordKdf(value.kdf || PASSWORD_CORE_KDF);
-    const methodValid = PASSWORD_CORE_METHODS.includes(value.method);
-    const saltValid = typeof value.salt === 'string' && value.salt.length >= 16;
-    const verifierValid = typeof value.verifier === 'string' && value.verifier.length >= 32;
-    const createdAtValid = Number.isFinite(value.createdAt) && value.createdAt >= 0;
-    const errors = [
-        ...resourceResult.errors,
-        ...kdfResult.errors,
-        ...(!methodValid ? ['unsupportedCredentialMethod'] : []),
-        ...(!saltValid ? ['invalidSalt'] : []),
-        ...(!verifierValid ? ['invalidVerifier'] : []),
-        ...(!createdAtValid ? ['invalidCreatedAt'] : []),
-    ];
+    const resource = value.resource && typeof value.resource === 'object' ? value.resource : {};
+    const resourceType = typeof resource.type === 'string' ? resource.type.trim().toLowerCase() : '';
+    const resourceId = typeof resource.id === 'string' ? resource.id.trim() : '';
+    const kdf = value.kdf || PASSWORD_CORE_KDF;
+    const kdfValid = kdf.name === PASSWORD_CORE_KDF.name && kdf.hash === PASSWORD_CORE_KDF.hash
+        && Number.isInteger(kdf.iterations) && kdf.iterations >= PASSWORD_CORE_KDF.iterations && kdf.iterations <= 2000000;
+    const errors = [];
+    if (!PASSWORD_CORE_RESOURCE_TYPES.includes(resourceType)) errors.push('invalidResourceType');
+    if (!resourceId) errors.push('missingResourceId');
+    if (!kdfValid) errors.push('unsupportedOrWeakKdf');
+    if (!PASSWORD_CORE_METHODS.includes(value.method)) errors.push('unsupportedCredentialMethod');
+    if (typeof value.salt !== 'string' || value.salt.length < 16) errors.push('invalidSalt');
+    if (typeof value.verifier !== 'string' || value.verifier.length < 32) errors.push('invalidVerifier');
+    if (!Number.isFinite(value.createdAt) || value.createdAt < 0) errors.push('invalidCreatedAt');
     const patternGridSize = value.method === 'pattern' ? value.patternGridSize : null;
     if (value.method === 'pattern' && !PASSWORD_CORE_PATTERN_GRID_SIZES.includes(patternGridSize)) errors.push('invalidPatternGridSize');
     if (errors.length) return { valid: false, errors, record: null };
@@ -132,10 +121,10 @@ function buildPasswordCredentialRecord(input) {
         errors: [],
         record: {
             schemaVersion: PASSWORD_CORE_SCHEMA_VERSION,
-            resource: resourceResult.resource,
+            resource: { type: resourceType, id: resourceId },
             method: value.method,
             patternGridSize,
-            kdf: kdfResult.normalized,
+            kdf: { name: kdf.name, hash: kdf.hash, iterations: kdf.iterations },
             salt: value.salt,
             verifier: value.verifier,
             createdAt: value.createdAt,
@@ -146,10 +135,37 @@ function buildPasswordCredentialRecord(input) {
 /** Pure — xác thực cấu trúc credential record đã đọc từ Password Store; không xác minh secret. */
 function validatePasswordCredentialRecord(record) {
     const value = record && typeof record === 'object' ? record : {};
-    const built = buildPasswordCredentialRecord(value);
-    const errors = [...built.errors];
+    const resource = value.resource && typeof value.resource === 'object' ? value.resource : {};
+    const kdf = value.kdf && typeof value.kdf === 'object' ? value.kdf : {};
+    const resourceType = typeof resource.type === 'string' ? resource.type.trim().toLowerCase() : '';
+    const resourceId = typeof resource.id === 'string' ? resource.id.trim() : '';
+    const errors = [];
     if (value.schemaVersion !== PASSWORD_CORE_SCHEMA_VERSION) errors.push('unsupportedCredentialSchema');
-    return { valid: errors.length === 0, errors, record: errors.length ? null : built.record };
+    if (!PASSWORD_CORE_RESOURCE_TYPES.includes(resourceType)) errors.push('invalidResourceType');
+    if (!resourceId) errors.push('missingResourceId');
+    if (!PASSWORD_CORE_METHODS.includes(value.method)) errors.push('unsupportedCredentialMethod');
+    if (kdf.name !== PASSWORD_CORE_KDF.name || kdf.hash !== PASSWORD_CORE_KDF.hash
+        || !Number.isInteger(kdf.iterations) || kdf.iterations < PASSWORD_CORE_KDF.iterations || kdf.iterations > 2000000) errors.push('unsupportedOrWeakKdf');
+    if (typeof value.salt !== 'string' || value.salt.length < 16) errors.push('invalidSalt');
+    if (typeof value.verifier !== 'string' || value.verifier.length < 32) errors.push('invalidVerifier');
+    if (!Number.isFinite(value.createdAt) || value.createdAt < 0) errors.push('invalidCreatedAt');
+    const patternGridSize = value.method === 'pattern' ? value.patternGridSize : null;
+    if (value.method === 'pattern' && !PASSWORD_CORE_PATTERN_GRID_SIZES.includes(patternGridSize)) errors.push('invalidPatternGridSize');
+    if (errors.length) return { valid: false, errors, record: null };
+    return {
+        valid: true,
+        errors: [],
+        record: {
+            schemaVersion: PASSWORD_CORE_SCHEMA_VERSION,
+            resource: { type: resourceType, id: resourceId },
+            method: value.method,
+            patternGridSize,
+            kdf: { name: kdf.name, hash: kdf.hash, iterations: kdf.iterations },
+            salt: value.salt,
+            verifier: value.verifier,
+            createdAt: value.createdAt,
+        },
+    };
 }
 
 /** Pure — tạo snapshot các cờ Folder trước khi bật bảo vệ; dùng để khôi phục chính xác khi tắt bảo vệ. */
@@ -183,13 +199,14 @@ function normalizePasswordSessionPolicy(policy) {
 
 /** Pure — xác định session có quyền mở đúng resource không; session luôn gắn resource type + ID. */
 function isPasswordSessionValid(session, resource, now, policy) {
-    const target = normalizePasswordResource(resource);
+    const target = resource && typeof resource === 'object' ? resource : {};
     const current = session && typeof session === 'object' ? session : {};
-    const rule = normalizePasswordSessionPolicy(policy);
-    if (rule.mode === 'every-open') return false;
+    const options = policy && typeof policy === 'object' ? policy : {};
+    const mode = PASSWORD_CORE_SESSION_MODES.includes(options.mode) ? options.mode : 'until-close';
+    if (mode === 'every-open') return false;
     if (current.resourceType !== target.type || current.resourceId !== target.id) return false;
     if (!Number.isFinite(current.authenticatedAt) || !Number.isFinite(now) || now < current.authenticatedAt) return false;
-    if (rule.mode === 'until-close') return current.expiresAt == null;
+    if (mode === 'until-close') return current.expiresAt == null;
     return Number.isFinite(current.expiresAt) && current.expiresAt > now;
 }
 
@@ -197,9 +214,17 @@ function isPasswordSessionValid(session, resource, now, policy) {
 function evaluatePasswordAccess(input) {
     const value = input && typeof input === 'object' ? input : {};
     if (value.protected !== true) return { allowed: true, requiresAuthentication: false, reason: 'notProtected' };
-    const resourceResult = validatePasswordResource(value.resource);
-    if (!resourceResult.valid) return { allowed: false, requiresAuthentication: true, reason: 'invalidResource' };
-    if (isPasswordSessionValid(value.session, resourceResult.resource, value.now, value.policy)) {
+    const resource = value.resource && typeof value.resource === 'object' ? value.resource : {};
+    const type = typeof resource.type === 'string' ? resource.type.trim().toLowerCase() : '';
+    const id = typeof resource.id === 'string' ? resource.id.trim() : '';
+    if (!PASSWORD_CORE_RESOURCE_TYPES.includes(type) || !id) return { allowed: false, requiresAuthentication: true, reason: 'invalidResource' };
+    const session = value.session && typeof value.session === 'object' ? value.session : {};
+    const policy = value.policy && typeof value.policy === 'object' ? value.policy : {};
+    const mode = PASSWORD_CORE_SESSION_MODES.includes(policy.mode) ? policy.mode : 'until-close';
+    const sessionMatches = mode !== 'every-open' && session.resourceType === type && session.resourceId === id
+        && Number.isFinite(session.authenticatedAt) && Number.isFinite(value.now) && value.now >= session.authenticatedAt
+        && (mode === 'until-close' ? session.expiresAt == null : Number.isFinite(session.expiresAt) && session.expiresAt > value.now);
+    if (sessionMatches) {
         return { allowed: true, requiresAuthentication: false, reason: 'validSession' };
     }
     return { allowed: false, requiresAuthentication: true, reason: 'authenticationRequired' };
@@ -207,19 +232,23 @@ function evaluatePasswordAccess(input) {
 
 /** Pure — tạo session record sau khi xác thực thành công; caller chịu trách nhiệm giữ session trong RAM. */
 function buildPasswordSession(resource, authenticatedAt, policy) {
-    const resourceResult = validatePasswordResource(resource);
-    const rule = normalizePasswordSessionPolicy(policy);
-    if (!resourceResult.valid || !Number.isFinite(authenticatedAt) || authenticatedAt < 0 || rule.mode === 'every-open') {
+    const value = resource && typeof resource === 'object' ? resource : {};
+    const type = typeof value.type === 'string' ? value.type.trim().toLowerCase() : '';
+    const id = typeof value.id === 'string' ? value.id.trim() : '';
+    const options = policy && typeof policy === 'object' ? policy : {};
+    const mode = PASSWORD_CORE_SESSION_MODES.includes(options.mode) ? options.mode : 'until-close';
+    const timeoutMs = Number.isFinite(options.timeoutMs) ? Math.min(86400000, Math.max(60000, Math.floor(options.timeoutMs))) : 15 * 60 * 1000;
+    if (!PASSWORD_CORE_RESOURCE_TYPES.includes(type) || !id || !Number.isFinite(authenticatedAt) || authenticatedAt < 0 || mode === 'every-open') {
         return { valid: false, errors: ['invalidSessionInput'], session: null };
     }
     return {
         valid: true,
         errors: [],
         session: {
-            resourceType: resourceResult.resource.type,
-            resourceId: resourceResult.resource.id,
+            resourceType: type,
+            resourceId: id,
             authenticatedAt,
-            expiresAt: rule.mode === 'timed' ? authenticatedAt + rule.timeoutMs : null,
+            expiresAt: mode === 'timed' ? authenticatedAt + timeoutMs : null,
         },
     };
 }
