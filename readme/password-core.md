@@ -89,8 +89,8 @@ Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy
 `service/password-crypto.js` hiện thực phần mật mã, tách khỏi domain thuần:
 
 - `createPasswordVerifier({ method, secret, patternGridSize, kdf? })`: xác thực định dạng secret, sinh salt 16 byte bằng `crypto.getRandomValues()`, dẫn xuất verifier 32 byte bằng PBKDF2-HMAC-SHA-256.
-- `verifyPasswordSecret({ record, secret })`: kiểm tra schema/method/KDF, dẫn xuất lại verifier từ salt trong record và so sánh toàn bộ byte, không dừng ở byte sai đầu tiên.
-- Salt và verifier được mã hoá Base64URL để tương thích record schema 1.
+- `verifyPasswordSecret({ record, resource, secret })`: bắt buộc đối chiếu resource type + ID của record với resource đang được yêu cầu, kiểm tra schema/method/KDF, dẫn xuất lại verifier từ salt trong record và so sánh toàn bộ byte, không dừng ở byte sai đầu tiên.
+- Salt và verifier được mã hoá Base64URL để tương thích record schema 1. Xác minh bắt buộc truyền resource đích để tránh dùng nhầm credential record của Folder/Playlist khác.
 - Chỉ chấp nhận PBKDF2/SHA-256 với tối thiểu 600.000 và tối đa 2.000.000 vòng. Không có fallback hash yếu nếu Web Crypto hoặc secure context không khả dụng.
 - Lỗi trả về mã ổn định như `insecureContext`, `webCryptoUnavailable`, `unsupportedOrWeakKdf`; secret không được đưa vào kết quả hay log.
 
@@ -117,7 +117,7 @@ if (!built.valid) throw new Error(built.errors.join(','));
 Xác minh:
 
 ```js
-const result = await verifyPasswordSecret({ record, secret: enteredPassword });
+const result = await verifyPasswordSecret({ record, resource, secret: enteredPassword });
 if (result.valid && result.authenticated) {
     // Chỉ lúc này Workflow mới được tạo session.
 }
