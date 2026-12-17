@@ -236,6 +236,7 @@ const workflowFileManagerFolderBrowser = {
     async propertiesFromTileMenu(folderId) {
         const folderRecord = await getFolderRecord(folderId); // service/db.js
         if (!folderRecord) return; // guard: folder vừa bị xoá
+        if (!(await workflowPassword.ensureFolderAccess(folderId, { preflight: true }))) return;
         await this._showFolderProperties(folderId, folderRecord);
     },
 
@@ -251,7 +252,7 @@ const workflowFileManagerFolderBrowser = {
         modalChoice( // core/modal-choice-ui.js
             '',
             keys.length > 0 ? [
-                { label: t('fileManager.folderBrowser.tileMenu.propertiesDownload'), className: 'flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors', themeKeys: 'btnPrimaryBg btnPrimaryHoverBg textOnAccent', onClick: () => this._downloadFolderZip(folderRecord.name, mediaType, keys) }
+                { label: t('fileManager.folderBrowser.tileMenu.propertiesDownload'), className: 'flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors', themeKeys: 'btnPrimaryBg btnPrimaryHoverBg textOnAccent', onClick: () => this._downloadFolderZip(folderId, folderRecord.name, mediaType, keys) }
             ] : [],
             { title: escapeHtml(folderRecord.name), bodyHtml }
         );
@@ -313,7 +314,8 @@ const workflowFileManagerFolderBrowser = {
     },
 
     /** Tải toàn bộ item của folder thành .zip — dùng chung luồng của Storage Management. */
-    async _downloadFolderZip(folderName, mediaType, keys) {
+    async _downloadFolderZip(folderId, folderName, mediaType, keys) {
+        if (!(await workflowPassword.ensureFolderAccess(folderId))) return;
         const result = await workflowFileManagerStorage.zipAndDownloadOrFallback(mediaType, keys, `${folderName}.zip`); // event/workflow/file-manager-storage.js
         await this._alertZipError(result);
     },
