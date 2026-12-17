@@ -120,7 +120,7 @@ const workflowAppBoot = {
     /** Đọc Scope SAU bước Clear All dở dang (bước đó có thể xoá Scope đang nhớ). @param {string} mediaSource */
     async _loadBootPlaylist(mediaSource) {
         const folderId = appState.get('activePlayListFolder')[mediaSource];
-        if (folderId && !(await workflowPassword.ensureFolderAccess(folderId))) {
+        if (folderId && !(await workflowPassword.ensureFolderAccess(folderId, { preflight: true }))) {
             // Keep the remembered Folder ID in IndexedDB; show the unscoped library for this boot.
             await workflowPlaylistScope.applyAllSongsScope(mediaSource, BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource]());
             return;
