@@ -1436,7 +1436,7 @@ const workflowPlaylist = {
     async switchSource(mediaType) {
         // Authenticate a remembered protected Folder BEFORE changing source or loading its cache.
         const rememberedFolderId = appState.get('activePlayListFolder')[mediaType];
-        if (rememberedFolderId && !(await workflowPassword.ensureFolderAccess(rememberedFolderId))) return;
+        if (rememberedFolderId && !(await workflowPassword.ensureFolderAccess(rememberedFolderId, { preflight: true }))) return;
         // 3 Nguồn sinh key cùng kiểu slug filename -> key trùng có thể làm thao tác hàng loạt nhắm nhầm record.
         this._exitSelectionMode();
         this._dropDomNodesIfSourceChanged(mediaType);
