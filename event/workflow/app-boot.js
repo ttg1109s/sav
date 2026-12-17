@@ -46,8 +46,8 @@ const workflowAppBoot = {
         await workflowRecorder.loadPersistedConfigOnBoot(); // event/workflow/recorder.js — meta.recorderConfig
         // Performance HUD: khôi phục cấu hình + bật lại nếu lần trước đang bật. Không await — độc lập.
         workflowPerfHud.loadPersistedConfigOnBoot(); // event/workflow/perf-hud.js
-        // Không await: nền (kể cả video) áp ngầm, Playlist không phải chờ nền nạp xong.
-        workflowVisualBg.loadPersistedSettingsOnBoot(); // event/workflow/visual-bg-common.js
+        // Nạp cấu hình nền và loại nguồn Folder đã bật Password trước khi bất kỳ luồng nền nào có thể dùng media đó.
+        await workflowVisualBg.loadPersistedSettingsOnBoot(); // event/workflow/visual-bg-common.js
 
         // Dọn thư mục zip tạm OPFS còn sót từ phiên trước (đóng app giữa lúc nén / lúc modal tải còn mở). Không chặn boot.
         workflowStreamingZip.sweepTemp(); // event/workflow/streaming-zip.js
