@@ -37,7 +37,7 @@ Xoá media là xoá luôn thống kê và điểm Game của nó (cùng nằm tr
 | Store | Key | Value |
 |---|---|---|
 | `meta` | tên khoá | Cấu hình bền (config các domain, preset EQ/Motion/Filter…), `folderIndex`, `deletedFolderIds`, `activePlayListFolder`, `totalListenSeconds` |
-| `folders` | folderId | `{ id, name, type, excludeFromMainPlaylist, isReadOnly, applyFilter, filterConfig }` |
+| `folders` | folderId | `{ id, name, type, excludeFromMainPlaylist, isReadOnly, applyFilter, filterConfig, passwordProtected? }` — Password bật thì Hidden + Read-only bị ép true |
 | `folder_song` | folderId | `{ list: [key|null, …], empty }` — gỡ item = tombstone `null`, không splice |
 | `languages` | mã ngôn ngữ | Gói ngôn ngữ người dùng tải lên (`en` nằm cứng trong `lang/lang.js`) |
 | `meta` | `passwordCredential:<type>:<id>` | Credential verifier, KDF, salt, session policy; Folder credential kèm protection snapshot. Không lưu secret gốc. |
