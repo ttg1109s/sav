@@ -107,6 +107,11 @@ const workflowFolder = {
     async writeSetting(folderId, field, value) {
         const writer = FOLDER_SETTING_WRITER_BY_FIELD[field];
         if (!writer) return { status: 'invalidField' };
+        const folder = await getFolderRecord(folderId);
+        if (!folder) return { status: 'notFound' };
+        if (folder.passwordProtected === true && (field === 'readOnly' || field === 'hidden')) {
+            return { status: 'passwordProtected' };
+        }
         return writer(folderId, value); // core/file-manager/folder.js + atomic DB update
     },
 
