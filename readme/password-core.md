@@ -66,7 +66,7 @@ Khi bật bảo vệ, caller lưu `protectionSnapshot` trước khi ép:
 { excludeFromMainPlaylist: true, isReadOnly: true }
 ```
 
-Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy đoán trạng thái cũ. Việc ghi snapshot và patch phải được thực hiện nguyên tử ở tầng DB sau này.
+Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy đoán trạng thái cũ. Password Store thực hiện ghi credential + snapshot + cờ bảo vệ trong cùng transaction folders + meta; khi gỡ Password, snapshot được khôi phục và credential bị xóa trong cùng transaction.
 
 ## Giới hạn bảo mật cần giữ rõ
 
@@ -75,12 +75,13 @@ Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy
 - UI lock / session policy không phải mã hoá dữ liệu. Muốn chống đọc trực tiếp IndexedDB cần một thiết kế mã hoá dữ liệu riêng.
 - Rate limit phải nằm ở lớp điều phối và chỉ là biện pháp tăng chi phí thử đoán trên client; không được coi là rào cản chống người có quyền sửa JavaScript/IndexedDB.
 
-## Các lớp dự kiến ở giai đoạn sau
+## Phần chưa triển khai
 
-1. **Password Store** — persistence credential + protection snapshot bằng IndexedDB; không lưu secret, cần API transaction nguyên tử.
-2. **Session Manager** — RAM-only session, timeout, clear-on-close/reload/background policy.
-3. **Access Policy / Workflow Adapter** — kiểm tra trước khi nạp dữ liệu Folder, khôi phục boot hoặc đổi Source; phải chặn trước khi nạp Playlist cache.
-4. **UI và Event Bus** — chỉ bắt đầu sau khi API domain và các chính sách nghiệp vụ được duyệt.
+1. **Recovery** — chưa có recovery key/phrase hoặc quy trình khôi phục khi quên mật khẩu. Mất credential đồng nghĩa Folder tiếp tục fail-closed cho tới khi có công cụ quản trị phù hợp.
+2. **Lockout / backoff** — chưa có giới hạn số lần thử sai hoặc thời gian chờ.
+3. **Mã hóa dữ liệu thực** — Blob/media và metadata vẫn nằm ở dạng đọc được trong IndexedDB. Password hiện là access gate phía client, không phải encryption-at-rest.
+4. **UI SAV chuyên dụng** — thao tác hiện dùng prompt/confirm gốc của trình duyệt; chưa có modal nhập mật khẩu/Pattern được thiết kế đồng bộ với giao diện SAV.
+5. **Playlist/App credential UI** — Store hỗ trợ resource playlist và app, nhưng Workflow hiện chỉ tích hợp Folder.
 
 
 ## Giai đoạn 2 — Credential Engine
