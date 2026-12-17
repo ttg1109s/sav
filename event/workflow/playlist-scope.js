@@ -269,15 +269,15 @@ async function handlePlaylistFolderSessionExpired(resource) {
     };
     if (!isActiveScope()) return false;
     const retryScope = async () => {
-        if (!isActiveScope()) return;
+        if (!isActiveScope()) return false;
         const result = await withLoadingShield(t('password.status.expiringSession'), async () => {
             await workflowPlaylistScope.applyAllSongsScope(mediaType);
         });
         if (result === LOADING_SHIELD_BUSY && isActiveScope()) {
             taskManager.once(retryScope, 1000, 'passwordSessionExpiryRetry:' + resource.id);
         }
+        return true;
     };
-    await retryScope();
-    return true;
+    return retryScope();
 }
 workflowPassword.subscribeSessionExpired('folder', handlePlaylistFolderSessionExpired);

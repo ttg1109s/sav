@@ -176,7 +176,7 @@ const workflowPassword = (() => {
             return { status: saved.status };
         }
         if (setup.sessionPolicy.mode !== 'every-open') passwordSessionManager.create(normalized, setup.sessionPolicy);
-        return { status: 'ok', resource: normalized, credential: saved.credential, sessionPolicy: setup.sessionPolicy };
+        return { status: 'ok', resource: normalized, credential: saved.credential || built.record, sessionPolicy: setup.sessionPolicy };
     }
 
     async function revoke(resource) {
