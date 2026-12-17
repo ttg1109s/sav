@@ -260,15 +260,18 @@ const workflowPlaylistScope = {
 
 // Session expiry is handled by the resource consumer, not by Password Workflow.
 async function handlePlaylistFolderSessionExpired(resource) {
+    const folder = await getFolderRecord(resource.id); // service/db.js
+    if (!folder) return false;
+    const mediaType = folder.type || 'song';
     const isActiveScope = () => {
         const { activeMediaSource, activePlayListFolder } = appState.get(['activeMediaSource', 'activePlayListFolder']);
-        return activePlayListFolder[activeMediaSource] === resource.id;
+        return activeMediaSource === mediaType && activePlayListFolder[mediaType] === resource.id;
     };
     if (!isActiveScope()) return false;
     const retryScope = async () => {
         if (!isActiveScope()) return;
         const result = await withLoadingShield(t('password.status.expiringSession'), async () => {
-            await workflowPlaylistScope.applyAllSongsScope(appState.get('activeMediaSource'));
+            await workflowPlaylistScope.applyAllSongsScope(mediaType);
         });
         if (result === LOADING_SHIELD_BUSY && isActiveScope()) {
             taskManager.once(retryScope, 1000, 'passwordSessionExpiryRetry:' + resource.id);
