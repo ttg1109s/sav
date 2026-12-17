@@ -130,6 +130,8 @@ const workflowPlaylistScope = {
      */
     async applyFolderScope(folderId, mediaType, onProgress) {
         const progress = this._trackProgress(onProgress);
+        // Password gate MUST run before reading media records or constructing playlistCache.
+        if (!(await workflowPassword.ensureFolderAccess(folderId))) return { status: 'locked' };
         await this.loadPlaylistCacheForSource(mediaType, folderId, progress.onProgress);
         const { activePlayListFolder, playlistCache, mediaStatsMap, playlistFilterAppliesToFolder, playlistFilterConfig } = appState.get([
             'activePlayListFolder', 'playlistCache', 'mediaStatsMap', 'playlistFilterAppliesToFolder', 'playlistFilterConfig',
