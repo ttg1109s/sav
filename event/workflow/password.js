@@ -173,7 +173,7 @@ const workflowPassword = {
                 await workflowPlaylistScope.applyAllSongsScope(mediaType);
             });
             if (result === LOADING_SHIELD_BUSY) {
-                taskManager.once(() => this.handleSessionExpired(normalized), 1000, 'passwordSessionExpiryRetry');
+                taskManager.once(() => this.handleSessionExpired(normalized), 1000, 'passwordSessionExpiryRetry:' + normalized.id);
                 return;
             }
         }
