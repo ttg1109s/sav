@@ -350,10 +350,11 @@ của group.
 131. `service/blob-url.js`
 132. `service/song-key-cipher.js`
 132a. `service/password-crypto.js` — Credential Engine dùng Web Crypto; không phụ thuộc Core/DB và không có side effect lúc nạp.
-132b. `service/password-store.js` — adapter credential store; cần `core/password.js` + `service/db.js`.
-132c. `service/password-session.js` — RAM-only Session Manager; cần `core/password.js`.
 133. `core/file-manager/folder.js`
 133a. `core/password.js` — Password Core thuần; không phụ thuộc UI/Workflow/DB/Event Bus.
+133b. `core/password-prompt-ui.js` — adapter prompt/alert; cần Password Core và các tiện ích i18n/modal đã nạp trước.
+132b. `service/password-store.js` — adapter credential store; cần `core/password.js` + `service/db.js`.
+132c. `service/password-session.js` — RAM-only Session Manager; cần `core/password.js`.
 134. `core/file-manager/folder-picker-ui.js`
 135. `core/pagination.js`
 136. `core/pagination-ui.js`

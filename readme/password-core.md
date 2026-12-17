@@ -160,3 +160,29 @@ Folder Browser → giữ tile Folder → **Đặt mật khẩu / Tắt mật kh�
 - Chưa có recovery phrase, reset credential không cần secret, lockout/backoff hoặc audit log.
 - Đây là khóa truy cập ở tầng ứng dụng, không phải mã hóa Blob/media. Người có quyền sửa JavaScript hoặc IndexedDB vẫn có thể vượt qua client-side gate. Phiên timed gỡ Folder khỏi Playlist scope và Visual Background source; nó không thu hồi Blob URL đã được mở trong một Player đang phát.
 - Không có runtime/browser test trong lần cập nhật này; cần kiểm thử trên trình duyệt thật, đặc biệt iOS WebKit và luồng boot/chuyển Source.
+
+
+## Giai đoạn 4 — Password Workflow dùng chung
+
+```text
+Workflow tiêu thụ (Folder / Playlist / App / Visual Background)
+    -> workflowPassword.requestAccess(resource, { authorization? })
+    -> Password Store / Crypto / Session
+    <- { authorized, status, reason, authorization }
+```
+
+- `workflowPassword` là helper nghiệp vụ generic. Nó không đọc `appState`, không thao tác DOM, không đổi Playlist Scope và không sửa Visual Background.
+- API công khai: `getStatus(resource)`, `requestAccess(resource, options)`, `verify(resource, secret)`, `configure(resource, options)`, `revoke(resource)`, `clearSession(resource)` và `clearAllSessions()`.
+- `requestAccess()` trả kết quả có cấu trúc. Khi xác thực thành công, `authorization` là grant tạm, gắn với đúng resource và hết hạn sau 60 giây. Workflow cha truyền grant xuống Workflow con để một thao tác logic không phải nhập lại secret khi có nhiều access gate lồng nhau. Caller sở hữu grant phải gọi `releaseAuthorization(result)` trong `finally`.
+- `every-open` không tạo session tái sử dụng. Grant chỉ chia sẻ quyền trong cùng thao tác đang chạy; thao tác mở tiếp theo vẫn yêu cầu xác thực.
+- Resource-specific metadata được đăng ký qua `registerResourceAdapter(type, getStatus)`. Folder adapter do Folder Browser đăng ký để báo tồn tại và cờ `passwordProtected`. Password helper không tự đọc Folder record.
+- Session hết hạn được phát qua Event Bus. Password Workflow chỉ phát tiếp thông báo cho các subscriber theo resource type; Playlist và Visual Background tự đăng ký xử lý trạng thái thuộc miền của chúng. Password không trực tiếp đổi Scope hay gỡ nguồn.
+- Folder Browser gọi `configure({type:'folder', id}, {protectionSnapshot})` và `revoke(resource)`. Việc tạo snapshot, đồng bộ Read-only và refresh Folder Browser thuộc Folder consumer. Store vẫn bảo đảm transaction credential + Folder flags nguyên tử.
+- Prompt hiện tại được cô lập trong `core/password-prompt-ui.js` để có thể thay bằng modal SAV sau này mà không đổi hợp đồng nghiệp vụ. `components/password-methods.js` vẫn là component hiển thị tĩnh; không được coi là luồng nhập secret đang hoạt động.
+
+### Ranh giới và bảo đảm
+
+- Access gate vẫn phải chạy trước khi đọc media hoặc dựng `playlistCache`. `workflowPlaylistScope.applyFolderScope()` là lớp bảo vệ cuối cùng; caller có thể truyền grant đã được cấp để giữ nguyên semantics `every-open` qua các tầng gọi lồng nhau.
+- Playlist/App đã được Password Store và Workflow hỗ trợ theo resource key generic, nhưng chưa tự động bật bảo vệ hoặc tích hợp UI tại các miền đó. Mỗi miền phải chủ động gọi `configure()` và `requestAccess()` tại các điểm tiêu thụ phù hợp.
+- Credential record lỗi/hỏng vẫn được xem là trạng thái đã bảo vệ nhưng không hợp lệ; không được tự coi resource là không khóa. Store phân biệt credential thiếu và credential không hợp lệ để access gate fail-closed.
+- Client-side Password vẫn là access gate, không phải mã hóa dữ liệu. IndexedDB/media có thể bị đọc trực tiếp bởi người có quyền DevTools.

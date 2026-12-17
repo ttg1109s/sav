@@ -1434,28 +1434,37 @@ const workflowPlaylist = {
      * @param {'song'|'video'|'photo'} mediaType
      */
     async switchSource(mediaType) {
-        // Authenticate a remembered protected Folder BEFORE changing source or loading its cache.
+        // Authenticate a remembered Folder before mutating Source or reading its media/cache.
         const rememberedFolderId = appState.get('activePlayListFolder')[mediaType];
-        if (rememberedFolderId && !(await workflowPassword.ensureFolderAccess(rememberedFolderId, { preflight: true }))) return;
-        // 3 Nguồn sinh key cùng kiểu slug filename -> key trùng có thể làm thao tác hàng loạt nhắm nhầm record.
-        this._exitSelectionMode();
+        const access = rememberedFolderId
+            ? await workflowPassword.requestAccess({ type: 'folder', id: rememberedFolderId })
+            : null;
+        if (rememberedFolderId && !access.authorized) return;
+        try {
+            // 3 Nguồn sinh key cùng kiểu slug filename -> key trùng có thể làm thao tác hàng loạt nhắm nhầm record.
+            this._exitSelectionMode();
 
-        const i18n = MEDIA_SWITCH_I18N[mediaType];
-        const shieldResult = await withLoadingShield(t('playlistView.loading.generic'), async () => {
-            // Mutate source only after the shield is acquired; a busy shield must leave the current source untouched.
-            this._dropDomNodesIfSourceChanged(mediaType);
-            appState.set('activeMediaSource', mediaType);
-            console.log(`writer: "switchSource", page: "activeMediaSource", content: "${mediaType}"`);
-            const onProgress = (done, total) => setLoadingShieldText(tFormat(i18n.loadingKey, { done, total })); // core/loading-shield-util.js
-            await workflowPlaylistScope.applyRememberedScope(appState.get('activePlayListFolder')[mediaType], mediaType, onProgress); // event/workflow/playlist-scope.js
-            workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
-        });
-        if (shieldResult === LOADING_SHIELD_BUSY) {
-            if (rememberedFolderId) workflowPassword.cancelPreflight(rememberedFolderId);
-            return;
+            const i18n = MEDIA_SWITCH_I18N[mediaType];
+            const shieldResult = await withLoadingShield(t('playlistView.loading.generic'), async () => {
+                // Mutate source only after the shield is acquired; a busy shield must leave the current source untouched.
+                this._dropDomNodesIfSourceChanged(mediaType);
+                appState.set('activeMediaSource', mediaType);
+                console.log(`writer: "switchSource", page: "activeMediaSource", content: "${mediaType}"`);
+                const onProgress = (done, total) => setLoadingShieldText(tFormat(i18n.loadingKey, { done, total })); // core/loading-shield-util.js
+                await workflowPlaylistScope.applyRememberedScope(
+                    appState.get('activePlayListFolder')[mediaType],
+                    mediaType,
+                    onProgress,
+                    { authorization: access && access.authorization }
+                ); // event/workflow/playlist-scope.js
+                workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
+            });
+            if (shieldResult === LOADING_SHIELD_BUSY) return;
+            applyPlaylistSourceChrome(t(i18n.placeholderKey), UPLOAD_ACCEPT_BY_SOURCE[mediaType]); // core/playlist/main.js
+            await this._persistPlaylistConfig();
+        } finally {
+            if (access) workflowPassword.releaseAuthorization(access);
         }
-        applyPlaylistSourceChrome(t(i18n.placeholderKey), UPLOAD_ACCEPT_BY_SOURCE[mediaType]); // core/playlist/main.js
-        await this._persistPlaylistConfig();
     },
 
     /** Nguồn thật sự đổi -> dọn domNodesByKey: renderPlaylistDiff() tái dùng node của key "vẫn còn", node Song (có thể mang
