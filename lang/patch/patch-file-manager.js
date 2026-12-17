@@ -252,6 +252,39 @@ const LANG_PATCH_FILE_MANAGER = {
     // applyFilterChanges()).
     // SỬA (06/09/2026, Giang chốt mục 3.2 — "chặn hẳn, không tự unapply-rồi-xoá") — 'deleteActiveFolderConfirm'
     // (cho phép xoá + tự unapply) bỏ; XOÁ (20/09/2026) thêm 'deleteActiveFolderBlocked' — mục Xoá ẨN HẲN khỏi menu
-    // khi folder đang active (openTileActionsMenu()), không còn thông báo chặn nào để hiển thị.
+    // khi folder đang active (openTileActionsMenu()), không còn thông báo chặn nào để hiển thị.,
+
+    // Password protection — English is the canonical default language.
+    'password.action.enable': 'Set password',
+    'password.action.disable': 'Remove password',
+    'password.prompt.pin': 'PIN (4–64 digits):',
+    'password.prompt.pattern': 'Enter the Pattern node order using numbers 1–{max}, separated by commas (at least 4 nodes):',
+    'password.prompt.password': 'Password (at least 8 characters):',
+    'password.prompt.confirmSecret': 'Enter again to confirm:',
+    'password.prompt.method': 'Choose a method: password, pin, or pattern',
+    'password.prompt.patternGridSize': 'Pattern grid size: 3 or 9',
+    'password.prompt.sessionPolicy': 'Session policy: until-close, timed, or every-open',
+    'password.prompt.sessionDuration': 'Session duration in minutes (1–1440)',
+    'password.error.credentialMissing': 'The credential for this folder could not be found. Its data was not loaded.',
+    'password.error.invalidSecret': 'The password is incorrect.',
+    'password.error.verificationFailed': 'Could not verify the credential: {error}',
+    'password.error.alreadyProtected': 'This folder is already password-protected.',
+    'password.error.invalidMethod': 'Invalid authentication method.',
+    'password.error.invalidPatternGridSize': 'Invalid Pattern grid size.',
+    'password.error.secretMismatch': 'The entries do not match.',
+    'password.error.invalidSessionPolicy': 'Invalid session policy.',
+    'password.error.invalidSessionDuration': 'Invalid session duration.',
+    'password.error.credentialCreationFailed': 'Could not create the credential: {error}',
+    'password.error.invalidCredential': 'Invalid credential data: {errors}',
+    'password.error.saveFailed': 'Could not save the password: {status}',
+    'password.success.protectionEnabled': 'Password protection enabled. The folder is now Hidden and Read-only.',
+    'password.status.expiringSession': 'Locking the folder after the session expired…',
+    'password.notice.sessionExpired': 'The folder session expired. Content using this folder has been locked again.',
+    'password.error.invalidSecretOrCredential': 'The password is incorrect or the credential is invalid.',
+    'password.error.removeFailed': 'Could not remove protection: {status}',
+    'password.success.protectionDisabled': 'Password protection disabled. The previous Hidden/Read-only settings were restored.',
+    'password.error.readOnlyLocked': 'Read-only cannot be changed while this folder is password-protected.',
+    'password.error.hiddenLocked': 'Hidden cannot be changed while this folder is password-protected.'
+
 };
 
