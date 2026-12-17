@@ -174,8 +174,50 @@ const workflowVisualBg = {
     /** Đọc lại `meta.visualBgConfig` + áp nền — gọi 1 lần lúc boot, SAU workflowConfig.loadOnBoot(). */
     async loadPersistedSettingsOnBoot() {
         this._restoreSavedConfig(await getMeta('visualBgConfig'));
+        await this._clearProtectedFolderOriginsOnBoot();
         VISUAL_BG_APPLY_BY_PENDING[shouldApplyVisualBgPending(true, appConfigVisualBg.getAll().pending.originKind)](); // core/visual-bg-common.js
         this._syncGradientMovementTaskState();
+    },
+
+    _originReferencesFolder(originKind, originId, folderId) {
+        if (originKind === 'group') return originId === folderId;
+        if (originKind === 'groupMulti') return decodeVisualBgMultiOriginId(originId).includes(folderId);
+        return false;
+    },
+
+    async _clearProtectedFolderOriginsOnBoot() {
+        const cfg = appConfigVisualBg.getAll();
+        const origins = [cfg.source, cfg.pending].filter((origin) => origin && origin.originKind);
+        for (const origin of origins) {
+            const ids = origin.originKind === 'group'
+                ? [origin.originId]
+                : origin.originKind === 'groupMulti'
+                    ? decodeVisualBgMultiOriginId(origin.originId)
+                    : [];
+            for (const folderId of ids) {
+                const folder = await getFolderRecord(folderId);
+                if (folder && folder.passwordProtected === true) {
+                    appConfigVisualBg.mutateAll((value) => {
+                        value.source = { originKind: null, originId: null, list: [], videoAudio: {} };
+                        value.pending = { originKind: null, originId: null, list: [] };
+                    });
+                    await this._persist();
+                    this.clearMediaLayers();
+                    console.warn('[workflowVisualBg] Đã bỏ nguồn Visual Background tham chiếu Folder được bảo vệ sau khi khởi động lại.');
+                    return true;
+                }
+            }
+        }
+        return false;
+    },
+
+    async clearSourceForProtectedFolder(folderId) {
+        const cfg = appConfigVisualBg.getAll();
+        const sourceMatches = this._originReferencesFolder(cfg.source.originKind, cfg.source.originId, folderId);
+        const pendingMatches = this._originReferencesFolder(cfg.pending.originKind, cfg.pending.originId, folderId);
+        if (!sourceMatches && !pendingMatches) return false;
+        await this.clearSource();
+        return true;
     },
 
     /** Khôi phục cấu hình đã lưu: field lạ/hỏng giữ mặc định (core thuần), tiếng từng video + Resolution chuẩn hoá ở đây. */
