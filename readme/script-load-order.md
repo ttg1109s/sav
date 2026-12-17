@@ -547,6 +547,7 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 280. `event/workflow/playlist-order.js`
 281. `event/workflow/playlist-render.js`
 281a. `event/workflow/folder.js` — MỚI 13/10/2026 (đợt Folder); không cần gì lúc nạp (bảng `FOLDER_SETTING_WRITER_BY_FIELD` chỉ chứa arrow); lúc chạy: `service/db.js`, `core/file-manager/folder.js`, `workflowPlaylistScope`
+281b. `event/workflow/password.js` — Password Folder workflow; lúc chạy: Password Store/Crypto/Session, `service/db.js`, `workflowFileManagerFolderBrowser`.
 282. `event/workflow/playlist-scope.js` — cần: `service/db.js` (getAllSongRecords, getSongRecordsByKeys, getAllVideoRecords…)
 283. `event/workflow/filter-rule-edit.js`
 284. `event/workflow/playlist-filter-presets.js`
@@ -563,6 +564,7 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 292. `event/router/file-manager-storage.js` — cần: `event/bus.js` (eventBus)
 293. `event/workflow/file-manager-folder-browser.js` — cần: `core/ui-theme/icon-svg-ui.js` (iconSvg)
 294. `event/router/file-manager-folder-browser.js` — cần: `event/bus.js` (eventBus)
+294a. `event/router/password.js` — cần: `event/bus.js` (eventBus), `event/workflow/password.js`.
 295. `event/listener/file-manager-storage.js` — cần: `core/dom-refs.js` (genericDrawerBody)
 296. `event/workflow/visual-bg-photo-motion.js`
 297. `event/workflow/motion-presets.js`
