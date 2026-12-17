@@ -40,6 +40,7 @@ Xoá media là xoá luôn thống kê và điểm Game của nó (cùng nằm tr
 | `folders` | folderId | `{ id, name, type, excludeFromMainPlaylist, isReadOnly, applyFilter, filterConfig }` |
 | `folder_song` | folderId | `{ list: [key|null, …], empty }` — gỡ item = tombstone `null`, không splice |
 | `languages` | mã ngôn ngữ | Gói ngôn ngữ người dùng tải lên (`en` nằm cứng trong `lang/lang.js`) |
+| `meta` | `passwordCredential:<type>:<id>` | Credential verifier, KDF, salt, session policy; Folder credential kèm protection snapshot. Không lưu secret gốc. |
 
 Schema Folder chi tiết: docstring đầu `core/file-manager/folder.js`.
 
