@@ -69,8 +69,10 @@
             ['log', 'warn', 'error'].forEach(function (level) {
                 var original = console[level] ? console[level].bind(console) : function () {};
                 console[level] = function () {
-                    fallback.push({ time: Date.now(), level: level, text: Array.prototype.map.call(arguments, format).join(' ') });
-                    if (fallback.length > 300) fallback.shift();
+                    if (!window.__appBootDebugReady) {
+                        fallback.push({ time: Date.now(), level: level, text: Array.prototype.map.call(arguments, format).join(' ') });
+                        if (fallback.length > 300) fallback.shift();
+                    }
                     original.apply(null, arguments);
                 };
             });
@@ -81,13 +83,10 @@
             var status = document.getElementById('emergency-debug-status');
             var refreshHandle = null;
             function getEntries() {
-                var entries = [];
+                var entries = fallback.slice();
                 try {
-                    if (typeof getDebugConsoleLogs === 'function') entries = getDebugConsoleLogs();
-                    else entries = fallback.slice();
-                } catch (e) {
-                    entries = fallback.slice();
-                }
+                    if (typeof getDebugConsoleLogs === 'function') entries = entries.concat(getDebugConsoleLogs());
+                } catch (e) {}
                 var early = window.__appBootDiagnostics;
                 if (Array.isArray(early)) {
                     early.forEach(function (entry) {
