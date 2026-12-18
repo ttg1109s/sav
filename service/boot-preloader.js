@@ -120,13 +120,14 @@
             }
             makeButton('Thử chạy lại khởi động', '#b91c1c', async function () {
                 if (window.__appBootInProgress) { status.textContent = 'Chuỗi khởi động vẫn đang chạy; không chạy chồng lần thứ hai.'; return; }
-                if (typeof window.workflowAppBoot === 'undefined' || !window.workflowAppBoot || typeof window.workflowAppBoot.boot !== 'function') {
+                var bootWorkflow = typeof workflowAppBoot !== 'undefined' ? workflowAppBoot : null;
+                if (!bootWorkflow || typeof bootWorkflow.boot !== 'function') {
                     status.textContent = 'Không tìm thấy workflowAppBoot. Các script nền tảng chưa nạp/khởi tạo đủ; không thể gọi chuỗi boot an toàn.';
                     return;
                 }
                 status.textContent = 'Đang chạy lại chuỗi khởi động…';
                 try {
-                    await window.workflowAppBoot.boot();
+                    await bootWorkflow.boot();
                     status.textContent = 'Khởi động hoàn tất. Giai đoạn: ' + (window.__appBootStage || 'không rõ');
                 } catch (error) {
                     window.__captureAppBootDiagnostic('[emergency-boot-retry]', error);
