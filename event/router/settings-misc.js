@@ -22,16 +22,6 @@ const routerSettingsMisc = (() => {
                 break;
             }
 
-            case 'settingsMisc.debugConsole.forceOpen.click': {
-                workflowSettingsMisc.forceOpenDebugConsole();
-                break;
-            }
-
-            case 'settingsMisc.debugConsole.forceClose.click': {
-                workflowSettingsMisc.closeForceOpenedDebugConsole();
-                break;
-            }
-
             // Nút Copy all / Clear all — wire 1 lần ở core/settings-misc-ui.js.
             case 'settingsMisc.debugConsole.copy.click': {
                 workflowSettingsMisc.copyDebugConsoleLog();

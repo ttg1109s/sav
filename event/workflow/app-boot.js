@@ -12,12 +12,6 @@ const BOOT_PLAYLIST_PROGRESS_BY_SOURCE = {
 
 const workflowAppBoot = {
     async boot() {
-        if (window.__appBootInProgress) {
-            console.warn('[app-boot] Bỏ qua yêu cầu boot chồng khi chuỗi khởi động trước vẫn đang chạy.');
-            return false;
-        }
-        window.__appBootInProgress = true;
-        window.__appBootCompleted = false;
         window.__appBootStage = 'boot-entered';
         try {
         // App luôn mở ở Playlist: đưa sân khấu Visualizer ra khỏi cây render ngay từ đầu.
@@ -103,15 +97,11 @@ const workflowAppBoot = {
         window.__appBootStage = 'boot-hide-preloader';
         hideAppPreloader(document.documentElement); // core/loading-shield-util.js
         window.__appBootStage = 'boot-complete';
-        window.__appBootCompleted = true;
-        window.__appBootInProgress = false;
-        return true;
         } catch (error) {
             const failedStage = window.__appBootStage || 'unknown';
             try { error.__appBootLogged = true; } catch (markError) {}
             const errorDetail = error && error.stack ? error.stack : String(error);
             console.error(`[app-boot] Boot thất bại tại stage "${failedStage}".\n${errorDetail}`);
-            window.__appBootInProgress = false;
             throw error;
         }
     },

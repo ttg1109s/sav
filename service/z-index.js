@@ -20,7 +20,6 @@
         const Z_INDEX = Object.freeze({
             APP_STACK: 60,                  // #app-stack (components/app-mount.js) — mốc tham chiếu thấp nhất
             GENERIC_DRAWER: 128,             // core/generic-drawer.js — panel; overlay tự dùng GENERIC_DRAWER - 1
-            DEBUG_CONSOLE_FORCE: 210,        // Debug Console khẩn cấp — nằm trên Loading Shield (200) để luôn thao tác được
             // MỚI (06/09/2026, hợp nhất Folder vào Playlist, Batch 4, sửa lại theo Giang chỉ ra —
             // menu long-press PHẢI là dropdown thật (core/dropdown-menu.js), không phải modalChoice)
             // — mở TỪ TRONG Folder Browser (Generic Drawer, z=128) đang hiện, cần cao hơn 128 để
