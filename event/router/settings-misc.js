@@ -2,7 +2,7 @@
  * event/router/settings-misc.js — Router tên "settingsMisc", tự đăng ký với eventBus lúc nạp.
  *
  * Gộp các nhánh nhỏ của Settings vào 1 router (mỗi nhánh quá nhỏ để xứng đáng 1 router/listener riêng):
- *   - `debugConsole`  — xem/copy/xoá log console trong app (kể cả lối tắt mở cưỡng chế trên loading shield).
+ *   - `debugConsole`  — xem/copy/xoá log console trong app.
  *   - `appRecovery`   — Khởi động lại app / Khôi phục cài đặt mặc định / Xoá cache.
  *
  * QUY TẮC RẼ NHÁNH:
