@@ -174,6 +174,8 @@ và hướng (`setMotionEngineTransitionType()`/`setMotionEngineTransitionDirect
 
 ### 2.5 Bắt log sớm
 
+`index.html` có thêm một cụm HTML/CSS/JavaScript inline ngay sau thẻ mở `<body>`: nút `DBG` nổi và bảng Emergency Debug Console. Cụm này độc lập với `appState`, `eventBus`, Components và Workflow; nó thu log dự phòng trước khi `core/debug-console.js` nạp, sau đó đọc thêm buffer core. Vì nằm trước các script ứng dụng và có z-index cao hơn Preloader, có thể mở bảng ngay cả khi app boot bị lỗi hoặc Preloader đang kẹt. Đây là lớp chẩn đoán khẩn cấp riêng của `index.html`, không thay thế Debug Console trong Settings > Troubleshooting.
+
 `core/debug-console.js` là script nội bộ **đầu tiên**: bọc `console.log/warn/error` để Debug Console (Troubleshooting)
 thu được log của mọi file nạp sau. Không phụ thuộc gì.
 
