@@ -608,6 +608,7 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 330. `event/listener/playlist.js` — cần: `core/dom-refs.js` (25 biến DOM)
 331. `event/workflow/app-settings.js`
 332. `event/router/app-settings.js` — cần: `event/bus.js` (eventBus)
+332a. `event/listener/app-settings.js` — cần: `core/dom-refs.js` (btnEmergencyDebug), `event/bus.js` (eventBus)
 333. `event/workflow/placeholder-panels.js`
 334. `event/router/placeholder-panels.js` — cần: `event/bus.js` (eventBus)
 335. `event/listener/placeholder-panels.js` — cần: `core/dom-refs.js` (btnGamePanelClose, btnStatisPanelClose)
