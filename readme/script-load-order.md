@@ -174,7 +174,7 @@ và hướng (`setMotionEngineTransitionType()`/`setMotionEngineTransitionDirect
 
 ### 2.5 Bắt log sớm
 
-Shortcut nổi `#btn-emergency-debug` trong `index.html` chỉ là DOM tĩnh. `core/dom-refs.js` lấy tham chiếu; `event/listener/settings-misc.js` gắn listener và chỉ gửi message `appSettings.debugConsoleShortcut.open` qua Event Bus. Router `appSettings` chuyển Workflow `workflowAppSettings.openDebugConsoleShortcut()`, sau đó tái sử dụng `_renderDebugConsole()` và toàn bộ Debug Console hiện hữu. Không có panel, buffer log, clipboard handler hay bộ thu console riêng trong `index.html`. Shortcut chỉ hoạt động sau khi Event Bus, Router và Listener đã nạp; nó không phải công cụ cứu hộ khi chính chuỗi nạp này bị lỗi.
+Shortcut nổi `#btn-emergency-debug` trong `index.html` chỉ là DOM tĩnh. `core/dom-refs.js` lấy tham chiếu; `event/listener/app-settings.js` gắn listener thuộc đúng miền `appSettings` và chỉ gửi message `appSettings.debugConsoleShortcut.open` qua Event Bus. Router `appSettings` chuyển Workflow `workflowAppSettings.openDebugConsoleShortcut()`, sau đó tái sử dụng `_renderDebugConsole()` và toàn bộ Debug Console hiện hữu. Không có panel, buffer log, clipboard handler hay bộ thu console riêng trong `index.html`. Shortcut chỉ hoạt động sau khi Event Bus, Router và Listener đã nạp; nó không phải công cụ cứu hộ khi chính chuỗi nạp này bị lỗi.
 
 
 `core/debug-console.js` là script nội bộ **đầu tiên**: bọc `console.log/warn/error` để Debug Console (Troubleshooting)
