@@ -973,7 +973,7 @@ Các file sau được nạp ở hơn 1 trang — sửa file thì nâng `?v=` �
 | `lang/lang.js` | index, subtitle-editor, video-editor | `20260731v1` |
 | `lang/patch/patch-app-panel-nav.js` | index, subtitle-editor, video-editor | `20261014w8` |
 | `lang/patch/patch-common.js` | index, subtitle-editor, video-editor | `20261020w18a` |
-| `lang/patch/patch-file-manager.js` | index, subtitle-editor, video-editor, password-ui-preview | `20261218passwordui1` |
+| `lang/patch/patch-file-manager.js` | index, subtitle-editor, video-editor | `20261218passwordsyntaxfix1` |
 | `lang/patch/patch-playlist.js` | index, subtitle-editor, video-editor | `20261013w7` |
 | `lang/patch/patch-settings-misc.js` | index, subtitle-editor, video-editor | `20261006r4` |
 | `lang/patch/patch-subtitle-editor.js` | index, subtitle-editor, video-editor | `20260930kr4` |
