@@ -11,12 +11,10 @@
  * NẠP SAU CÙNG (sau bus, core, workflow, router, VÀ SAU dom-refs.js).
  */
 
-// Nút X của Debug Console mở cưỡng chế (header mang `data-debug-force-close`). Ủy quyền 1 lần trên genericDrawerHeader
-// (TĨNH, core/dom-refs.js); Drawer khác không có attribute này -> bỏ qua.
-if (genericDrawerHeader) {
-    genericDrawerHeader.addEventListener('click', (e) => {
-        if (!(e.target.closest && e.target.closest('[data-debug-force-close]'))) return;
-        eventBus.send({ router: 'settingsMisc', type: 'settingsMisc.debugConsole.forceClose.click', payload: {} });
+// Shortcut nổi mở thẳng màn Debug Console. Listener chỉ phát message; Router/Workflow xử lý toàn bộ nghiệp vụ.
+if (btnEmergencyDebug) {
+    btnEmergencyDebug.addEventListener('click', () => {
+        eventBus.send({ router: 'appSettings', type: 'appSettings.debugConsoleShortcut.open', payload: {} });
     });
 }
 
