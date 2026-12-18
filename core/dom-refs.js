@@ -55,6 +55,8 @@
         const btnPlaylistEmptyPlayLabel = document.getElementById('btn-playlist-empty-play-label'); // MỚI (09/09/2026) — span nhãn BÊN TRONG btnPlaylistEmptyPlay, đổi chữ Phát<->Đang phát qua updatePlayButtonPlayingState() (core/playlist/render.js)
         const btnPlaylistEmptyShuffle = document.getElementById('btn-playlist-empty-shuffle');
         const btnBackPlaylist = document.getElementById('btn-back-playlist'), loadingShield = document.getElementById('loading-shield'), loadingText = document.getElementById('loading-text');
+        // Shortcut Debug Console cố định trong index.html; listener settingsMisc chỉ gửi Event Bus.
+        const btnEmergencyDebug = document.getElementById('btn-emergency-debug');
         // SỬA (21/07/2026) — btnVideoPlayerToggle (nút header, thêm Batch 3) ĐÃ XOÁ — toggle "Video
         // Player mode" giờ SỐNG trong panel File Manager -> Video (DOM động, push/pop — KHÔNG phải
         // dom-refs tĩnh nữa, xem event/workflow/file-manager-video.js::openPanel()).
