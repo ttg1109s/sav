@@ -271,7 +271,7 @@ const LANG_PATCH_FILE_MANAGER = {
     'password.ui.pattern.size3': '3 × 3 grid',
     'password.ui.pattern.size9': '9 × 9 grid',
     'password.ui.pattern.hint': 'Pattern · connect at least 4 points',
-    'password.ui.previewOnly': 'Static UI preview — input and actions are not enabled.'
+    'password.ui.previewOnly': 'Static UI preview — input and actions are not enabled.',
 
     'password.action.enable': 'Set password',
     'password.action.disable': 'Remove password',
