@@ -11,13 +11,6 @@
  * NẠP SAU CÙNG (sau bus, core, workflow, router, VÀ SAU dom-refs.js).
  */
 
-// Shortcut nổi mở thẳng màn Debug Console. Listener chỉ phát message; Router/Workflow xử lý toàn bộ nghiệp vụ.
-if (btnEmergencyDebug) {
-    btnEmergencyDebug.addEventListener('click', () => {
-        eventBus.send({ router: 'appSettings', type: 'appSettings.debugConsoleShortcut.open', payload: {} });
-    });
-}
-
 // ===================== appRecovery =====================
 
 if (typeof btnRestartApp !== 'undefined' && btnRestartApp) {
