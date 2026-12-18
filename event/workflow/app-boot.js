@@ -111,6 +111,7 @@ const workflowAppBoot = {
             try { error.__appBootLogged = true; } catch (markError) {}
             const errorDetail = error && error.stack ? error.stack : String(error);
             console.error(`[app-boot] Boot thất bại tại stage "${failedStage}".\n${errorDetail}`);
+            window.__appBootInProgress = false;
             throw error;
         }
     },
