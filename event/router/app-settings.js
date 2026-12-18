@@ -49,6 +49,11 @@ const routerAppSettings = (() => {
                 break;
             }
 
+            case 'appSettings.debugConsoleShortcut.open': {
+                workflowAppSettings.openDebugConsoleShortcut();
+                break;
+            }
+
             // Carousel ngang màn Main — hẹn giờ debounce + nhớ cờ chạm -> Workflow.
             case 'appSettings.carousel.scroll': {
                 workflowAppSettings.handleCarouselScroll(msg.payload.scrollerEl);
