@@ -41,12 +41,6 @@ function renderDebugConsolePanelBody() {
     `;
 }
 
-/** Body của lối tắt cưỡng chế mở Debug Console trên loading shield (workflowSettingsMisc.forceOpenDebugConsole()):
- * khung `renderDebugConsolePanelBody()` bọc `p-4` + màu chữ theo theme. */
-function renderDebugConsoleForceOpenBody() {
-    return `<div class="p-4" data-uitk="textPrimary">${renderDebugConsolePanelBody()}</div>`;
-}
-
 /** Trạng thái rỗng (chưa có log / đã Xoá hết). */
 function renderDebugConsoleEmptyHtml() {
     return `<div class="text-sm text-center py-10" data-uitk="emptyStateText">${t('settingsMisc.debugConsole.emptyMsg')}</div>`;
