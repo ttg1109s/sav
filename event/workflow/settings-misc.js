@@ -37,6 +37,32 @@ const workflowSettingsMisc = {
         wireDebugConsolePanelActions(panelEl); // core/settings-misc-ui.js
     },
 
+    /** Mở cưỡng chế Debug Console từ nút toàn cục — thay nội dung Drawer hiện tại và đặt lớp panel trên Loading Shield.
+     * Không phụ thuộc Drawer đang mở hay trạng thái Loading Shield.
+     */
+    forceOpenDebugConsole() {
+        const panelEl = genericDrawerBody;
+        this._debugConsolePanelEl = panelEl;
+        this._debugConsolePageIndex = 0;
+        const config = {
+            headerHtml: buildDrawerHeaderHtml({ title: t('settingsMisc.debugConsole.title'), closeAttrs: 'data-debug-force-close="1"' }),
+            bodyHtml: renderDebugConsoleForceOpenBody(),
+            bodyClass: 'overflow-y-auto',
+            height: '85vh',
+            maxHeight: '90vh',
+            zIndex: Z_INDEX.DEBUG_CONSOLE_FORCE,
+        };
+        workflowGenericDrawerHelpers.open(config);
+        this._renderDebugConsoleList(panelEl);
+        wireDebugConsolePanelActions(panelEl);
+    },
+
+    /** Đóng phiên Debug Console đã mở cưỡng chế bằng nút X trên header. */
+    closeForceOpenedDebugConsole() {
+        workflowGenericDrawerHelpers.closeFully();
+        this._debugConsolePanelEl = null;
+    },
+
     /** Ứng với `settingsMisc.debugConsole.copy.click` (nút Copy all). */
     async copyDebugConsoleLog() {
         const text = formatDebugConsoleLogsText(getDebugConsoleLogs()); // core/debug-console.js

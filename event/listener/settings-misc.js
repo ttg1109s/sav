@@ -11,6 +11,13 @@
  * NẠP SAU CÙNG (sau bus, core, workflow, router, VÀ SAU dom-refs.js).
  */
 
+// Nút mở Debug Console khẩn cấp hiển thị toàn cục; Listener chỉ chuyển tiếp ý định qua Event Bus.
+if (typeof btnDebugEmergency !== 'undefined' && btnDebugEmergency) {
+    btnDebugEmergency.addEventListener('click', () => {
+        eventBus.send({ router: 'settingsMisc', type: 'settingsMisc.debugConsole.forceOpen.click', payload: {} });
+    });
+}
+
 // Nút X của Debug Console mở cưỡng chế (header mang `data-debug-force-close`). Ủy quyền 1 lần trên genericDrawerHeader
 // (TĨNH, core/dom-refs.js); Drawer khác không có attribute này -> bỏ qua.
 if (genericDrawerHeader) {

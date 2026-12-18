@@ -458,6 +458,7 @@
         // tự đồng bộ đúng nhịp mở/đóng (xem docstring đầu file đó), không lặp lại bug cũ.
         const genericDrawerOverlay = document.getElementById('generic-drawer-overlay');
         const genericDrawerPanel = document.getElementById('generic-drawer-panel');
+        const btnDebugEmergency = document.getElementById('btn-debug-emergency');
         const genericDrawerHeader = document.getElementById('generic-drawer-header');
         const genericDrawerBody = document.getElementById('generic-drawer-body');
         // (fileManagerNewFolderInput ĐÃ XOÁ — Batch D5: panel Song giờ động.)
