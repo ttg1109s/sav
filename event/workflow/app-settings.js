@@ -600,6 +600,12 @@ const workflowAppSettings = {
         this._render(t('appSettings.troubleshooting.perfHud.label'), renderPerfHudSettingsBody(appConfigPerfHud.getAll()), wireAppSettingsPerfHud); // components/settings/troubleshooting.js, core/config.js, core/app-settings-ui.js
     },
 
+    /** Mở thẳng Debug Console từ shortcut nổi; vẫn dùng nguyên vòng đời Settings/Generic Drawer hiện hữu. */
+    openDebugConsoleShortcut() {
+        this.open();
+        this._renderDebugConsole();
+    },
+
     /** Debug console — TÁI DÙNG NGUYÊN workflowSettingsMisc.openDebugConsole() (vẽ danh sách log + wire nút). */
     _renderDebugConsole() {
         this._currentRenderFn = () => this._renderDebugConsole();
