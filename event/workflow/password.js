@@ -10,6 +10,91 @@ const workflowPassword = (() => {
     const authorizationRecords = new WeakMap();
     const AUTHORIZATION_TTL_MS = 60000;
 
+    // Credential persistence thuộc nghiệp vụ Password Workflow; db.js chỉ cung cấp CRUD/transaction.
+    function _credentialKey(resource) { return 'passwordCredential:' + resourceKey(resource); }
+
+    async function _getStoredCredentialState(resource) {
+        const record = await getMeta(_credentialKey(resource));
+        if (!record) return { status: 'missing', credential: null };
+        const checked = validatePasswordCredentialRecord(record);
+        if (!checked.valid || checked.record.resource.type !== resource.type || checked.record.resource.id !== resource.id) {
+            return { status: 'invalid', credential: null };
+        }
+        return { status: 'valid', credential: record };
+    }
+
+    async function _saveCredential(resource, record, protectionSnapshot, sessionPolicy) {
+        const stored = {
+            ...record,
+            sessionPolicy: normalizePasswordSessionPolicy(sessionPolicy),
+            protectionSnapshot: protectionSnapshot && typeof protectionSnapshot === 'object'
+                ? { excludeFromMainPlaylist: protectionSnapshot.excludeFromMainPlaylist === true, isReadOnly: protectionSnapshot.isReadOnly === true }
+                : null,
+        };
+        if (resource.type !== 'folder') {
+            await setMeta(_credentialKey(resource), stored);
+            return { status: 'ok', credential: stored };
+        }
+        if (!stored.protectionSnapshot) return { status: 'invalidSnapshot' };
+        return runDbTransaction(['folders', 'meta'], 'readwrite', (tx) => {
+            const folders = tx.objectStore('folders');
+            const meta = tx.objectStore('meta');
+            const result = { status: 'notFound', folderId: resource.id };
+            const request = folders.get(resource.id);
+            request.onerror = () => tx.abort();
+            request.onsuccess = () => {
+                const folder = request.result;
+                if (!folder) return;
+                if (folder.passwordProtected === true) { result.status = 'alreadyProtected'; return; }
+                const nextFolder = { ...folder, excludeFromMainPlaylist: true, isReadOnly: true, passwordProtected: true };
+                folders.put(nextFolder, resource.id);
+                meta.put(stored, _credentialKey(resource));
+                result.status = 'ok';
+                result.folder = nextFolder;
+                result.credential = stored;
+            };
+            return result;
+        });
+    }
+
+    async function _deleteCredential(resource) {
+        if (resource.type !== 'folder') {
+            await delMeta(_credentialKey(resource));
+            return { status: 'ok' };
+        }
+        return runDbTransaction(['folders', 'meta'], 'readwrite', (tx) => {
+            const folders = tx.objectStore('folders');
+            const meta = tx.objectStore('meta');
+            const result = { status: 'notFound', folderId: resource.id };
+            const folderRequest = folders.get(resource.id);
+            const credentialRequest = meta.get(_credentialKey(resource));
+            let folderReady = false, credentialReady = false, folder, credential;
+            const finish = () => {
+                if (!folderReady || !credentialReady) return;
+                if (!folder) { result.status = 'notFound'; return; }
+                if (!credential) { result.status = 'notProtected'; return; }
+                if (credential.schemaVersion !== 1 || !credential.resource
+                    || credential.resource.type !== 'folder' || credential.resource.id !== resource.id) {
+                    result.status = 'invalidCredential'; return;
+                }
+                if (!credential.protectionSnapshot) { result.status = 'invalidSnapshot'; return; }
+                const snapshot = credential.protectionSnapshot;
+                const nextFolder = { ...folder, excludeFromMainPlaylist: snapshot.excludeFromMainPlaylist === true, isReadOnly: snapshot.isReadOnly === true };
+                delete nextFolder.passwordProtected;
+                folders.put(nextFolder, resource.id);
+                meta.delete(_credentialKey(resource));
+                result.status = 'ok';
+                result.folder = nextFolder;
+            };
+            folderRequest.onerror = () => tx.abort();
+            credentialRequest.onerror = () => tx.abort();
+            folderRequest.onsuccess = () => { folder = folderRequest.result; folderReady = true; finish(); };
+            credentialRequest.onsuccess = () => { credential = credentialRequest.result; credentialReady = true; finish(); };
+            return result;
+        });
+    }
+
+
     function resourceKey(resource) {
         const normalized = normalizePasswordResource(resource);
         return normalized.type + ':' + normalized.id;
@@ -41,7 +126,7 @@ const workflowPassword = (() => {
         if (!resourceState || resourceState.exists === false) {
             return { status: 'notFound', resource: normalized, protected: false, credential: null };
         }
-        const stored = await getStoredPasswordCredentialState(normalized);
+        const stored = await _getStoredCredentialState(normalized);
         const credential = stored.credential;
         const protectedResource = resourceState.protected === true || stored.status !== 'missing';
         return {
@@ -108,7 +193,7 @@ const workflowPassword = (() => {
                 return { authorized: false, status: 'denied', reason: error };
             }
             if (policy.mode !== 'every-open') {
-                const created = passwordSessionManager.create(normalized, policy);
+                const created = passwordSessionManager.create(normalized, policy, Date.now(), () => notifySessionExpired(normalized));
                 if (!created.valid) return { authorized: false, status: 'denied', reason: 'sessionCreationFailed' };
             }
         }
@@ -168,14 +253,12 @@ const workflowPassword = (() => {
             return { status: 'invalidCredential', errors: built.errors };
         }
         const opts = options || {};
-        const saved = await saveStoredPasswordCredential(
-            normalized, built.record, opts.protectionSnapshot || null, setup.sessionPolicy
-        );
+        const saved = await _saveCredential(normalized, built.record, opts.protectionSnapshot || null, setup.sessionPolicy);
         if (saved.status !== 'ok') {
             await passwordPromptUI.showError('saveFailed', { status: saved.status });
             return { status: saved.status };
         }
-        if (setup.sessionPolicy.mode !== 'every-open') passwordSessionManager.create(normalized, setup.sessionPolicy);
+        if (setup.sessionPolicy.mode !== 'every-open') passwordSessionManager.create(normalized, setup.sessionPolicy, Date.now(), () => notifySessionExpired(normalized));
         return { status: 'ok', resource: normalized, credential: saved.credential || built.record, sessionPolicy: setup.sessionPolicy };
     }
 
@@ -201,7 +284,7 @@ const workflowPassword = (() => {
             await passwordPromptUI.showError('invalidSecretOrCredential');
             return { status: 'denied', reason: 'invalidSecretOrCredential' };
         }
-        const removed = await deleteStoredPasswordCredential(normalized);
+        const removed = await _deleteCredential(normalized);
         if (removed.status !== 'ok') {
             await passwordPromptUI.showError('removeFailed', { status: removed.status });
             return removed;
@@ -232,6 +315,10 @@ const workflowPassword = (() => {
 
     function clearAllSessions() {
         passwordSessionManager.clearAll();
+    }
+
+    if (typeof window !== 'undefined') {
+        window.addEventListener('pagehide', clearAllSessions);
     }
 
     return Object.freeze({
