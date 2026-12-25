@@ -551,7 +551,7 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 280. `event/workflow/playlist-order.js`
 281. `event/workflow/playlist-render.js`
 281a. `event/workflow/folder.js` — MỚI 13/10/2026 (đợt Folder); không cần gì lúc nạp (bảng `FOLDER_SETTING_WRITER_BY_FIELD` chỉ chứa arrow); lúc chạy: `service/db.js`, `core/file-manager/folder.js`, `workflowPlaylistScope`
-281b. `event/workflow/password.js` — Password Folder workflow; lúc chạy: `service/db.js`, Password Crypto/Session, `workflowFileManagerFolderBrowser`.
+281b. `event/workflow/password.js` — Password Workflow generic; hiện chưa có consumer Folder/Playlist/App được tích hợp.
 282. `event/workflow/playlist-scope.js` — cần: `service/db.js` (getAllSongRecords, getSongRecordsByKeys, getAllVideoRecords…)
 283. `event/workflow/filter-rule-edit.js`
 284. `event/workflow/playlist-filter-presets.js`
@@ -580,7 +580,7 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 304. `event/workflow/video-motion-surface.js`
 305. `event/workflow/player-display-settings.js`
 306. `event/workflow/pagination.js`
-307. `event/workflow/visual-bg-common.js` — Folder origin cần `workflowPassword` (event/workflow/password.js) khi chạy.
+307. `event/workflow/visual-bg-common.js` — Folder origin đọc trực tiếp Folder map; không phụ thuộc Password Workflow.
 308. `event/workflow/visual-bg-video.js` — cần: `event/workflow/visual-bg-common.js` (workflowVisualBg)
 309. `event/workflow/visual-bg-photo.js` — cần: `event/workflow/visual-bg-common.js` (workflowVisualBg)
 310. `event/router/visual-bg.js` — cần: `event/bus.js` (eventBus)
