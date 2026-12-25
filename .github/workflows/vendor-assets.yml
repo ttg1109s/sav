@@ -1,0 +1,65 @@
+name: Vendor browser libraries offline
+
+on:
+  push:
+    branches:
+      - v14
+    paths:
+      - .github/workflows/vendor-assets.yml
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out v14
+        uses: actions/checkout@v4
+        with:
+          ref: v14
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download pinned browser distributions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/vendor /tmp/vendor-packages
+          cd /tmp/vendor-packages
+
+          npm pack wavesurfer.js@7.12.12
+          npm pack lamejs@1.2.0
+          npm pack idb-keyval@6.2.1
+
+          mkdir wavesurfer lamejs idb-keyval
+          tar -xzf wavesurfer.js-7.12.12.tgz -C wavesurfer --strip-components=1
+          tar -xzf lamejs-1.2.0.tgz -C lamejs --strip-components=1
+          tar -xzf idb-keyval-6.2.1.tgz -C idb-keyval --strip-components=1
+
+          test -s wavesurfer/dist/wavesurfer.min.js
+          test -s wavesurfer/dist/plugins/regions.min.js
+          test -s wavesurfer/dist/plugins/timeline.min.js
+          test -s lamejs/lame.min.js
+          test -s idb-keyval/dist/umd.js
+
+          install -m 0644 wavesurfer/dist/wavesurfer.min.js "$GITHUB_WORKSPACE/assets/vendor/wavesurfer.min.js"
+          install -m 0644 wavesurfer/dist/plugins/regions.min.js "$GITHUB_WORKSPACE/assets/vendor/regions.min.js"
+          install -m 0644 wavesurfer/dist/plugins/timeline.min.js "$GITHUB_WORKSPACE/assets/vendor/timeline.min.js"
+          install -m 0644 lamejs/lame.min.js "$GITHUB_WORKSPACE/assets/vendor/lame.min.js"
+          install -m 0644 idb-keyval/dist/umd.js "$GITHUB_WORKSPACE/assets/vendor/idb-keyval.umd.js"
+
+      - name: Commit vendored files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/vendor/
+          if git diff --cached --quiet; then
+            echo "Vendor files are already up to date."
+          else
+            git commit -m "Vendor browser libraries for offline use"
+            git push origin HEAD:v14
+          fi
