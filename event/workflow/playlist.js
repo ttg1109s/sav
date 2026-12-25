@@ -1438,18 +1438,18 @@ const workflowPlaylist = {
         this._exitSelectionMode();
 
         const i18n = MEDIA_SWITCH_I18N[mediaType];
-            const shieldResult = await withLoadingShield(t('playlistView.loading.generic'), async () => {
-                // Mutate source only after the shield is acquired; a busy shield must leave the current source untouched.
-                this._dropDomNodesIfSourceChanged(mediaType);
-                appState.set('activeMediaSource', mediaType);
-                console.log(`writer: "switchSource", page: "activeMediaSource", content: "${mediaType}"`);
-                const onProgress = (done, total) => setLoadingShieldText(tFormat(i18n.loadingKey, { done, total })); // core/loading-shield-util.js
-                await workflowPlaylistScope.applyRememberedScope(
-                    appState.get('activePlayListFolder')[mediaType],
-                    mediaType,
-                    onProgress
-                ); // event/workflow/playlist-scope.js
-                workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
+        const shieldResult = await withLoadingShield(t('playlistView.loading.generic'), async () => {
+            // Mutate source only after the shield is acquired; a busy shield must leave the current source untouched.
+            this._dropDomNodesIfSourceChanged(mediaType);
+            appState.set('activeMediaSource', mediaType);
+            console.log(`writer: "switchSource", page: "activeMediaSource", content: "${mediaType}"`);
+            const onProgress = (done, total) => setLoadingShieldText(tFormat(i18n.loadingKey, { done, total })); // core/loading-shield-util.js
+            await workflowPlaylistScope.applyRememberedScope(
+                appState.get('activePlayListFolder')[mediaType],
+                mediaType,
+                onProgress
+            ); // event/workflow/playlist-scope.js
+            workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
         });
         if (shieldResult === LOADING_SHIELD_BUSY) return;
         applyPlaylistSourceChrome(t(i18n.placeholderKey), UPLOAD_ACCEPT_BY_SOURCE[mediaType]); // core/playlist/main.js
