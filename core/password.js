@@ -6,7 +6,7 @@
  * - Every function is deterministic and side-effect free; callers provide time and all data.
  * - Credential hashing/random salt generation and persistence belong to later service/Workflow layers.
  *
- * Credential record (persisted later by Password Store):
+ * Credential record (được Password Workflow lưu qua service/db.js):
  * {
  *   schemaVersion: 1,
  *   resource: { type: 'folder'|'playlist'|'app', id: string },
