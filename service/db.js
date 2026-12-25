@@ -572,97 +572,26 @@ function getImageRecord(imageKey) { return getMediaRecord('photo', imageKey); }
         function delMeta(key) { return idbKeyval.del(key, metaStore); }
 
         /**
-         * Password protection persistence. Credential + Folder flags are committed atomically
-         * across existing stores; no schema upgrade is required.
+         * Transaction primitive dùng chung cho các Workflow cần phối hợp nhiều store.
+         * Callback phải đồng bộ: chỉ đăng ký IDBRequest và trả về object kết quả có thể được
+         * cập nhật trong các callback onsuccess trước khi transaction hoàn tất.
          */
-        function getPasswordCredentialRecord(resourceKey) {
-            return getMeta('passwordCredential:' + resourceKey);
-        }
-
-        function saveFolderPasswordCredentialAtomic(folderId, credential) {
-            return makeMultiStoreAccessor(['folders', 'meta'])('readwrite', (tx) => {
-                const folders = tx.objectStore('folders');
-                const meta = tx.objectStore('meta');
-                const result = { status: 'notFound', folderId };
-                const request = folders.get(folderId);
-                request.onerror = () => tx.abort();
-                request.onsuccess = () => {
-                    const folder = request.result;
-                    if (!folder) return;
-                    if (folder.passwordProtected === true) {
-                        result.status = 'alreadyProtected';
-                        return;
-                    }
-                    if (!credential || credential.schemaVersion !== 1
-                        || !credential.resource || credential.resource.type !== 'folder'
-                        || credential.resource.id !== folderId) {
-                        result.status = 'invalidCredential';
-                        return;
-                    }
-                    const snapshot = credential.protectionSnapshot;
-                    if (!snapshot || typeof snapshot !== 'object') {
-                        result.status = 'invalidSnapshot';
-                        return;
-                    }
-                    const nextFolder = {
-                        ...folder,
-                        excludeFromMainPlaylist: true,
-                        isReadOnly: true,
-                        passwordProtected: true,
-                    };
-                    folders.put(nextFolder, folderId);
-                    meta.put(credential, 'passwordCredential:folder:' + folderId);
-                    result.status = 'ok';
-                    result.folder = nextFolder;
-                };
+        function runDbTransaction(storeNames, mode, callback) {
+            if (!Array.isArray(storeNames) || !storeNames.length || typeof callback !== 'function') {
+                return Promise.reject(new TypeError('[db] Transaction cần storeNames và callback hợp lệ.'));
+            }
+            return makeMultiStoreAccessor([...new Set(storeNames)])(mode, (tx) => {
+                let result;
+                try {
+                    result = callback(tx);
+                } catch (error) {
+                    try { tx.abort(); } catch (_) {}
+                    throw error;
+                }
                 return _awaitTx(tx, result);
             });
         }
 
-        function removeFolderPasswordCredentialAtomic(folderId) {
-            return makeMultiStoreAccessor(['folders', 'meta'])('readwrite', (tx) => {
-                const folders = tx.objectStore('folders');
-                const meta = tx.objectStore('meta');
-                const result = { status: 'notFound', folderId };
-                const folderRequest = folders.get(folderId);
-                const credentialRequest = meta.get('passwordCredential:folder:' + folderId);
-                let folderReady = false;
-                let credentialReady = false;
-                let folder;
-                let credential;
-                const finish = () => {
-                    if (!folderReady || !credentialReady) return;
-                    if (!folder) { result.status = 'notFound'; return; }
-                    if (!credential) { result.status = 'notProtected'; return; }
-                    if (credential.schemaVersion !== 1 || !credential.resource
-                        || credential.resource.type !== 'folder' || credential.resource.id !== folderId) {
-                        result.status = 'invalidCredential';
-                        return;
-                    }
-                    if (!credential.protectionSnapshot) { result.status = 'invalidSnapshot'; return; }
-                    const snapshot = credential.protectionSnapshot;
-                    const nextFolder = {
-                        ...folder,
-                        excludeFromMainPlaylist: snapshot.excludeFromMainPlaylist === true,
-                        isReadOnly: snapshot.isReadOnly === true,
-                    };
-                    delete nextFolder.passwordProtected;
-                    folders.put(nextFolder, folderId);
-                    meta.delete('passwordCredential:folder:' + folderId);
-                    result.status = 'ok';
-                    result.folder = nextFolder;
-                };
-                folderRequest.onerror = () => tx.abort();
-                credentialRequest.onerror = () => tx.abort();
-                folderRequest.onsuccess = () => { folder = folderRequest.result; folderReady = true; finish(); };
-                credentialRequest.onsuccess = () => { credential = credentialRequest.result; credentialReady = true; finish(); };
-                return _awaitTx(tx, result);
-            });
-        }
-
-        function removePasswordCredential(resourceKey) {
-            return delMeta('passwordCredential:' + resourceKey);
-        }
 
 
         // MỚI (10/07/2026) — encodeSongKeyForUrl()/decodeSongKeyFromUrl() (mã hoá songKey nhét vào
