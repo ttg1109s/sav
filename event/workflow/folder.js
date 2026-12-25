@@ -35,6 +35,58 @@ const FOLDER_SETTING_WRITER_BY_FIELD = { // core/file-manager/folder.js
 };
 
 const workflowFolder = {
+    /** Remove legacy Folder password credentials and restore saved Hidden/Read-only flags once during boot. */
+    async removeLegacyPasswordProtection() {
+        return runDbTransaction(['folders', 'meta'], 'readwrite', (tx) => {
+            const folders = tx.objectStore('folders');
+            const meta = tx.objectStore('meta');
+            const result = { status: 'ok', restoredCount: 0, removedCredentialCount: 0 };
+            const folderCursorRequest = folders.openCursor();
+            folderCursorRequest.onerror = () => tx.abort();
+            folderCursorRequest.onsuccess = () => {
+                const cursor = folderCursorRequest.result;
+                if (!cursor) return;
+                const folder = cursor.value || {};
+                const credentialKey = 'passwordCredential:folder:' + cursor.key;
+                const credentialRequest = meta.get(credentialKey);
+                credentialRequest.onerror = () => tx.abort();
+                credentialRequest.onsuccess = () => {
+                    const credential = credentialRequest.result;
+                    const next = { ...folder };
+                    let changed = false;
+                    if (next.passwordProtected === true) {
+                        delete next.passwordProtected;
+                        changed = true;
+                    }
+                    const snapshot = credential && credential.protectionSnapshot;
+                    if (snapshot && typeof snapshot === 'object') {
+                        next.excludeFromMainPlaylist = snapshot.excludeFromMainPlaylist === true;
+                        next.isReadOnly = snapshot.isReadOnly === true;
+                        changed = true;
+                        result.restoredCount++;
+                    }
+                    if (credential !== undefined) {
+                        meta.delete(credentialKey);
+                        result.removedCredentialCount++;
+                    }
+                    if (changed) cursor.update(next);
+                    cursor.continue();
+                };
+            };
+            // Remove orphaned Folder credentials whose Folder record no longer exists.
+            const metaCursorRequest = meta.openCursor();
+            metaCursorRequest.onerror = () => tx.abort();
+            metaCursorRequest.onsuccess = () => {
+                const cursor = metaCursorRequest.result;
+                if (!cursor) return;
+                if (typeof cursor.key === 'string' && cursor.key.startsWith('passwordCredential:folder:')) {
+                    cursor.delete();
+                }
+                cursor.continue();
+            };
+            return result;
+        });
+    },
     // ============================== Đọc ==============================
 
     /** Danh sách record folder theo type; không truyền `type` -> cả 3 loại.
@@ -107,11 +159,6 @@ const workflowFolder = {
     async writeSetting(folderId, field, value) {
         const writer = FOLDER_SETTING_WRITER_BY_FIELD[field];
         if (!writer) return { status: 'invalidField' };
-        const folder = await getFolderRecord(folderId);
-        if (!folder) return { status: 'notFound' };
-        if (folder.passwordProtected === true && (field === 'readOnly' || field === 'hidden')) {
-            return { status: 'passwordProtected' };
-        }
         return writer(folderId, value); // core/file-manager/folder.js + atomic DB update
     },
 
