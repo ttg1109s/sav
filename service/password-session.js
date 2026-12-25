@@ -5,17 +5,12 @@
 const passwordSessionManager = (() => {
     const sessions = new Map();
     const expiryTimers = new Map();
-    if (typeof window !== 'undefined') {
-        // A page restored from the back-forward cache must not revive an old authenticated session.
-        window.addEventListener('pagehide', clearAll);
-    }
-
     function key(resource) {
         const value = normalizePasswordResource(resource);
         return value.type + ':' + value.id;
     }
 
-    function create(resource, policy, authenticatedAt) {
+    function create(resource, policy, authenticatedAt, onExpire) {
         const normalized = normalizePasswordResource(resource);
         const options = normalizePasswordSessionPolicy(policy);
         const built = buildPasswordSession(normalized, Number.isFinite(authenticatedAt) ? authenticatedAt : Date.now(), options);
@@ -32,13 +27,7 @@ const passwordSessionManager = (() => {
             const timer = setTimeout(() => {
                 sessions.delete(sessionKey);
                 expiryTimers.delete(sessionKey);
-                if (typeof eventBus !== 'undefined') {
-                    eventBus.send({
-                        router: 'password',
-                        type: 'password.session.expired',
-                        payload: { resource: normalized },
-                    });
-                }
+                if (typeof onExpire === 'function') onExpire(normalized);
             }, delay);
             expiryTimers.set(sessionKey, timer);
         }
