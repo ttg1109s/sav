@@ -122,7 +122,7 @@ if (result.valid && result.authenticated) {
 }
 ```
 
-**Ranh giới bảo mật:** verifier giúp kiểm tra secret mà không lưu plaintext; nó KHÔNG mã hoá media/metadata và không ngăn người có quyền DevTools sửa JavaScript hoặc IndexedDB. Không ghi secret, verifier, salt hay thông tin xác thực vào console. Chưa có lockout/backoff, Password Store, session manager hoặc tích hợp access gate.
+**Ranh giới bảo mật:** verifier giúp kiểm tra secret mà không lưu plaintext; nó KHÔNG mã hoá media/metadata và không ngăn người có quyền DevTools sửa JavaScript hoặc IndexedDB. Không ghi secret, verifier, salt hay thông tin xác thực vào console. Chưa có lockout/backoff hoặc tích hợp access gate tại mọi miền.
 
 
 ## Giai đoạn 3 — Store, Session, Access Gate và thao tác Folder
@@ -182,6 +182,6 @@ Workflow tiêu thụ (Folder / Playlist / App / Visual Background)
 ### Ranh giới và bảo đảm
 
 - Access gate vẫn phải chạy trước khi đọc media hoặc dựng `playlistCache`. `workflowPlaylistScope.applyFolderScope()` là lớp bảo vệ cuối cùng; caller có thể truyền grant đã được cấp để giữ nguyên semantics `every-open` qua các tầng gọi lồng nhau.
-- Playlist/App đã được Password Store và Workflow hỗ trợ theo resource key generic, nhưng chưa tự động bật bảo vệ hoặc tích hợp UI tại các miền đó. Mỗi miền phải chủ động gọi `configure()` và `requestAccess()` tại các điểm tiêu thụ phù hợp.
+- Credential Playlist/App đã có thể được Password Workflow lưu theo resource key generic, nhưng chưa tự động bật bảo vệ hoặc tích hợp UI tại các miền đó. Mỗi miền phải chủ động gọi `configure()` và `requestAccess()` tại các điểm tiêu thụ phù hợp.
 - Credential record lỗi/hỏng vẫn được xem là trạng thái đã bảo vệ nhưng không hợp lệ; không được tự coi resource là không khóa. Password Workflow phân biệt credential thiếu và credential không hợp lệ để access gate fail-closed.
 - Client-side Password vẫn là access gate, không phải mã hóa dữ liệu. IndexedDB/media có thể bị đọc trực tiếp bởi người có quyền DevTools.
