@@ -6,7 +6,7 @@
  * `workflowFolder` (event/workflow/folder.js) làm rồi truyền vào (Rule 3b).
  *
  * Schema:
- *   folders     : { [folderId]: { id, name, type, excludeFromMainPlaylist, isReadOnly, applyFilter, filterConfig, passwordProtected? } }
+ *   folders     : { [folderId]: { id, name, type, excludeFromMainPlaylist, isReadOnly, applyFilter, filterConfig } }
  *     - type: 'song'|'video'|'photo', gán lúc tạo. Folder cũ có thể `type` null -> đọc là 'song'.
  *     - excludeFromMainPlaylist (Hidden, vắng = false): item bị loại khỏi view "Tất cả" và khỏi picker
  *       chọn ảnh/video; không ảnh hưởng view Scope của chính folder đó.
