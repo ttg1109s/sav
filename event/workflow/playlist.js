@@ -1434,14 +1434,7 @@ const workflowPlaylist = {
      * @param {'song'|'video'|'photo'} mediaType
      */
     async switchSource(mediaType) {
-        // Authenticate a remembered Folder before mutating Source or reading its media/cache.
-        const rememberedFolderId = appState.get('activePlayListFolder')[mediaType];
-        const access = rememberedFolderId
-            ? await workflowPassword.requestAccess({ type: 'folder', id: rememberedFolderId })
-            : null;
-        if (rememberedFolderId && !access.authorized) return;
-        try {
-            // 3 Nguồn sinh key cùng kiểu slug filename -> key trùng có thể làm thao tác hàng loạt nhắm nhầm record.
+        // 3 Nguồn sinh key cùng kiểu slug filename -> key trùng có thể làm thao tác hàng loạt nhắm nhầm record.
             this._exitSelectionMode();
 
             const i18n = MEDIA_SWITCH_I18N[mediaType];
@@ -1459,12 +1452,9 @@ const workflowPlaylist = {
                 ); // event/workflow/playlist-scope.js
                 workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
             });
-            if (shieldResult === LOADING_SHIELD_BUSY) return;
-            applyPlaylistSourceChrome(t(i18n.placeholderKey), UPLOAD_ACCEPT_BY_SOURCE[mediaType]); // core/playlist/main.js
-            await this._persistPlaylistConfig();
-        } finally {
-            if (access) workflowPassword.releaseAuthorization(access);
-        }
+        if (shieldResult === LOADING_SHIELD_BUSY) return;
+        applyPlaylistSourceChrome(t(i18n.placeholderKey), UPLOAD_ACCEPT_BY_SOURCE[mediaType]); // core/playlist/main.js
+        await this._persistPlaylistConfig();
     },
 
     /** Nguồn thật sự đổi -> dọn domNodesByKey: renderPlaylistDiff() tái dùng node của key "vẫn còn", node Song (có thể mang
