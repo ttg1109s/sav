@@ -568,7 +568,6 @@ sự kiện lúc nạp (cần `core/dom-refs.js`, đôi khi cần workflow của
 292. `event/router/file-manager-storage.js` — cần: `event/bus.js` (eventBus)
 293. `event/workflow/file-manager-folder-browser.js` — cần: `core/ui-theme/icon-svg-ui.js` (iconSvg)
 294. `event/router/file-manager-folder-browser.js` — cần: `event/bus.js` (eventBus)
-294a. `event/router/password.js` — cần: `event/bus.js` (eventBus), `event/workflow/password.js`.
 295. `event/listener/file-manager-storage.js` — cần: `core/dom-refs.js` (genericDrawerBody)
 296. `event/workflow/visual-bg-photo-motion.js`
 297. `event/workflow/motion-presets.js`
