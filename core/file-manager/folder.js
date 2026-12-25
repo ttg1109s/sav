@@ -11,7 +11,6 @@
  *     - excludeFromMainPlaylist (Hidden, vắng = false): item bị loại khỏi view "Tất cả" và khỏi picker
  *       chọn ảnh/video; không ảnh hưởng view Scope của chính folder đó.
  *     - isReadOnly (vắng = false): chặn thêm/gỡ item + đổi tên + xoá folder.
- *     - passwordProtected (vắng = false): có credential trong `meta`; ép Hidden + Read-only, chỉ khôi phục snapshot khi xác thực để tắt Password.
  *     - applyFilter (vắng = TRUE — đọc bằng `!== false`) + filterConfig (null = chưa cấu hình, cùng
  *       shape `playlistFilterConfig[mediaType]`) — công thức áp: event/workflow/playlist-scope.js::applyFolderScope().
  *   folder_song : { [folderId]: { list: [key|null, ...], empty: number } } — gỡ item = tombstone null
