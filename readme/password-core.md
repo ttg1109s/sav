@@ -57,15 +57,9 @@ Playlist ID có thể đại diện cho từng Source nếu sau này cần crede
 
 Session chỉ nên tồn tại trong RAM ở lớp Session Manager. Với `until-close`, `expiresAt` là `null`; với `timed`, `expiresAt` là thời điểm hết hạn tuyệt đối do Core tính từ `authenticatedAt`; `every-open` không tạo session có thể tái sử dụng. Đóng/reload app phải xóa toàn bộ session ở lớp quản lý phiên.
 
-### Folder protection snapshot
+### Folder integration đã gỡ
 
-Khi bật bảo vệ, caller lưu `protectionSnapshot` trước khi ép:
-
-```js
-{ excludeFromMainPlaylist: true, isReadOnly: true }
-```
-
-Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy đoán trạng thái cũ. Password Workflow thực hiện ghi credential + snapshot + cờ bảo vệ trong cùng transaction folders + meta; khi gỡ Password, snapshot được khôi phục và credential bị xóa trong cùng transaction.
+Folder không còn sử dụng Password. Snapshot chỉ được đọc trong lần migration một lần để khôi phục hai cờ Hidden/Read-only của dữ liệu cũ; không còn luồng tạo snapshot hoặc credential mới cho Folder.
 
 ## Giới hạn bảo mật cần giữ rõ
 
@@ -76,11 +70,11 @@ Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy
 
 ## Phần chưa triển khai
 
-1. **Recovery** — chưa có recovery key/phrase hoặc quy trình khôi phục khi quên mật khẩu. Mất credential đồng nghĩa Folder tiếp tục fail-closed cho tới khi có công cụ quản trị phù hợp.
+1. **Recovery** — chưa có recovery key/phrase hoặc quy trình khôi phục credential generic.
 2. **Lockout / backoff** — chưa có giới hạn số lần thử sai hoặc thời gian chờ.
-3. **Mã hóa dữ liệu thực** — Blob/media và metadata vẫn nằm ở dạng đọc được trong IndexedDB. Password hiện là access gate phía client, không phải encryption-at-rest.
-4. **UI SAV chuyên dụng** — thao tác hiện dùng prompt/confirm gốc của trình duyệt; chưa có modal nhập mật khẩu/Pattern được thiết kế đồng bộ với giao diện SAV.
-5. **Playlist/App credential UI** — Store hỗ trợ resource playlist và app, nhưng Workflow hiện chỉ tích hợp Folder.
+3. **Mã hóa dữ liệu thực** — Password verifier không mã hóa Blob/media hoặc metadata trong IndexedDB.
+4. **UI SAV chuyên dụng** — chưa có luồng nhập secret tương tác được tích hợp vào ứng dụng.
+5. **Tích hợp consumer** — Password Workflow/Crypto/Session còn là hạ tầng generic; chưa có Folder, Playlist hoặc App consumer đang sử dụng.
 
 
 ## Giai đoạn 2 — Credential Engine
@@ -147,10 +141,9 @@ if (result.valid && result.authenticated) {
 
 ### Giới hạn còn lại
 
-- Chỉ Folder đã được người dùng chủ động bật Password mới bị khóa; không tự áp dụng lên Folder cũ.
 - Chưa có recovery phrase, reset credential không cần secret, lockout/backoff hoặc audit log.
-- Đây là khóa truy cập ở tầng ứng dụng, không phải mã hóa Blob/media. Người có quyền sửa JavaScript hoặc IndexedDB vẫn có thể vượt qua client-side gate. Phiên timed gỡ Folder khỏi Playlist scope và Visual Background source; nó không thu hồi Blob URL đã được mở trong một Player đang phát.
-- Không có runtime/browser test trong lần cập nhật này; cần kiểm thử trên trình duyệt thật, đặc biệt iOS WebKit và luồng boot/chuyển Source.
+- Nếu được tích hợp lại, đây vẫn chỉ là access gate phía client, không phải mã hóa dữ liệu; người có quyền sửa JavaScript hoặc IndexedDB có thể vượt qua gate.
+- Việc gỡ tích hợp Folder chưa được runtime/browser test; cần kiểm thử trên trình duyệt thật, đặc biệt migration dữ liệu cũ, boot, chuyển Source và Visual Background.
 
 
 ## Giai đoạn 4 — Password Workflow dùng chung
@@ -173,6 +166,6 @@ Workflow tiêu thụ (resource adapter được tích hợp trong tương lai)
 ### Ranh giới và bảo đảm
 
 - Khi tích hợp lại một resource, access gate phải chạy trước khi đọc dữ liệu nhạy cảm hoặc dựng cache của resource đó.
-- Credential Playlist/App đã có thể được Password Workflow lưu theo resource key generic, nhưng chưa tự động bật bảo vệ hoặc tích hợp UI tại các miền đó. Mỗi miền phải chủ động gọi `configure()` và `requestAccess()` tại các điểm tiêu thụ phù hợp.
+- Resource Playlist/App có thể được Password Workflow lưu theo resource key generic, nhưng chưa có consumer nào chủ động gọi `configure()` và `requestAccess()`.
 - Credential record lỗi/hỏng vẫn được xem là trạng thái đã bảo vệ nhưng không hợp lệ; không được tự coi resource là không khóa. Password Workflow phân biệt credential thiếu và credential không hợp lệ để access gate fail-closed.
 - Client-side Password vẫn là access gate, không phải mã hóa dữ liệu. IndexedDB/media có thể bị đọc trực tiếp bởi người có quyền DevTools.
