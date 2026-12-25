@@ -133,7 +133,7 @@ function buildPasswordCredentialRecord(input) {
     };
 }
 
-/** Pure — xác thực cấu trúc credential record đã đọc từ Password Store; không xác minh secret. */
+/** Pure — xác thực cấu trúc credential record đã đọc từ Password Workflow/service DB; không xác minh secret. */
 function validatePasswordCredentialRecord(record) {
     const value = record && typeof record === 'object' ? record : {};
     const resource = value.resource && typeof value.resource === 'object' ? value.resource : {};
