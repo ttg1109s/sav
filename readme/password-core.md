@@ -65,7 +65,7 @@ Khi bật bảo vệ, caller lưu `protectionSnapshot` trước khi ép:
 { excludeFromMainPlaylist: true, isReadOnly: true }
 ```
 
-Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy đoán trạng thái cũ. Password Store thực hiện ghi credential + snapshot + cờ bảo vệ trong cùng transaction folders + meta; khi gỡ Password, snapshot được khôi phục và credential bị xóa trong cùng transaction.
+Khi tắt bảo vệ, chỉ khôi phục hai cờ từ snapshot. Không tự suy đoán trạng thái cũ. Password Workflow thực hiện ghi credential + snapshot + cờ bảo vệ trong cùng transaction folders + meta; khi gỡ Password, snapshot được khôi phục và credential bị xóa trong cùng transaction.
 
 ## Giới hạn bảo mật cần giữ rõ
 
@@ -127,7 +127,7 @@ if (result.valid && result.authenticated) {
 
 ## Giai đoạn 3 — Store, Session, Access Gate và thao tác Folder
 
-### Password Store
+### Credential persistence trong Password Workflow
 
 - Dùng store `meta` hiện có với key `passwordCredential:<type>:<id>`; không cần nâng `DB_VERSION` hoặc migration object store.
 - Credential record không chứa secret gốc. Folder credential chứa thêm `protectionSnapshot` và `sessionPolicy`.
@@ -166,7 +166,7 @@ Folder Browser → giữ tile Folder → **Đặt mật khẩu / Tắt mật kh�
 ```text
 Workflow tiêu thụ (Folder / Playlist / App / Visual Background)
     -> workflowPassword.requestAccess(resource, { authorization? })
-    -> Password Store / Crypto / Session
+    -> DB service / Crypto / Session
     <- { authorized, status, reason, authorization }
 ```
 
@@ -175,13 +175,13 @@ Workflow tiêu thụ (Folder / Playlist / App / Visual Background)
 - `requestAccess()` trả kết quả có cấu trúc. Khi xác thực thành công, `authorization` là grant tạm, gắn với đúng resource và hết hạn sau 60 giây. Workflow cha truyền grant xuống Workflow con để một thao tác logic không phải nhập lại secret khi có nhiều access gate lồng nhau. Caller sở hữu grant phải gọi `releaseAuthorization(result)` trong `finally`.
 - `every-open` không tạo session tái sử dụng. Grant chỉ chia sẻ quyền trong cùng thao tác đang chạy; thao tác mở tiếp theo vẫn yêu cầu xác thực.
 - Resource-specific metadata được đăng ký qua `registerResourceAdapter(type, getStatus)`. Folder adapter do Folder Browser đăng ký để báo tồn tại và cờ `passwordProtected`. Password helper không tự đọc Folder record.
-- Session hết hạn được phát qua Event Bus. Password Workflow chỉ phát tiếp thông báo cho các subscriber theo resource type; Playlist và Visual Background tự đăng ký xử lý trạng thái thuộc miền của chúng. Password không trực tiếp đổi Scope hay gỡ nguồn.
-- Folder Browser gọi `configure({type:'folder', id}, {protectionSnapshot})` và `revoke(resource)`. Snapshot Hidden/Read-only được tạo bởi `core/file-manager/folder.js`; đồng bộ `appState` và refresh Folder Browser thuộc Folder consumer. Store vẫn bảo đảm transaction credential + Folder flags nguyên tử.
+- Session Manager gọi callback do Password Workflow cung cấp khi timeout; Password Workflow thông báo cho các subscriber theo resource type; Playlist và Visual Background tự đăng ký xử lý trạng thái thuộc miền của chúng. Password không trực tiếp đổi Scope hay gỡ nguồn.
+- Folder Browser gọi `configure({type:'folder', id}, {protectionSnapshot})` và `revoke(resource)`. Snapshot Hidden/Read-only được tạo bởi `core/file-manager/folder.js`; đồng bộ `appState` và refresh Folder Browser thuộc Folder consumer. Password Workflow điều phối policy; `service/db.js` cung cấp transaction đa store để credential + Folder flags được ghi nguyên tử.
 - Prompt hiện tại được cô lập trong `core/password-prompt-ui.js` để có thể thay bằng modal SAV sau này mà không đổi hợp đồng nghiệp vụ. `components/password-methods.js` vẫn là component hiển thị tĩnh; không được coi là luồng nhập secret đang hoạt động.
 
 ### Ranh giới và bảo đảm
 
 - Access gate vẫn phải chạy trước khi đọc media hoặc dựng `playlistCache`. `workflowPlaylistScope.applyFolderScope()` là lớp bảo vệ cuối cùng; caller có thể truyền grant đã được cấp để giữ nguyên semantics `every-open` qua các tầng gọi lồng nhau.
 - Playlist/App đã được Password Store và Workflow hỗ trợ theo resource key generic, nhưng chưa tự động bật bảo vệ hoặc tích hợp UI tại các miền đó. Mỗi miền phải chủ động gọi `configure()` và `requestAccess()` tại các điểm tiêu thụ phù hợp.
-- Credential record lỗi/hỏng vẫn được xem là trạng thái đã bảo vệ nhưng không hợp lệ; không được tự coi resource là không khóa. Store phân biệt credential thiếu và credential không hợp lệ để access gate fail-closed.
+- Credential record lỗi/hỏng vẫn được xem là trạng thái đã bảo vệ nhưng không hợp lệ; không được tự coi resource là không khóa. Password Workflow phân biệt credential thiếu và credential không hợp lệ để access gate fail-closed.
 - Client-side Password vẫn là access gate, không phải mã hóa dữ liệu. IndexedDB/media có thể bị đọc trực tiếp bởi người có quyền DevTools.
