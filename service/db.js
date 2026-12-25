@@ -184,12 +184,6 @@
                 req.onsuccess = () => {
                     if (!req.result) return;
                     const next = { ...req.result, ...patch };
-                    // Password protection owns these flags until the credential is atomically removed.
-                    if (req.result.passwordProtected === true) {
-                        next.passwordProtected = true;
-                        next.excludeFromMainPlaylist = true;
-                        next.isReadOnly = true;
-                    }
                     store.put(next, folderId);
                     result.status = 'ok';
                     result.record = next;
