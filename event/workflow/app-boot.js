@@ -47,6 +47,7 @@ const workflowAppBoot = {
         // Performance HUD: khôi phục cấu hình + bật lại nếu lần trước đang bật. Không await — độc lập.
         workflowPerfHud.loadPersistedConfigOnBoot(); // event/workflow/perf-hud.js
         // Gỡ dữ liệu Password Folder cũ, khôi phục Hidden/Read-only từ snapshot trước khi nạp các nguồn Folder.
+        window.__appBootStage = 'boot-folder-password-migration';
         await workflowFolder.removeLegacyPasswordProtection();
         await workflowVisualBg.loadPersistedSettingsOnBoot(); // event/workflow/visual-bg-common.js
 
