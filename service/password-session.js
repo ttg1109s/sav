@@ -27,7 +27,15 @@ const passwordSessionManager = (() => {
             const timer = setTimeout(() => {
                 sessions.delete(sessionKey);
                 expiryTimers.delete(sessionKey);
-                if (typeof onExpire === 'function') onExpire(normalized);
+                if (typeof onExpire === 'function') {
+                    try {
+                        Promise.resolve(onExpire(normalized)).catch((error) => {
+                            console.error('[passwordSessionManager] Session-expiry callback failed:', error);
+                        });
+                    } catch (error) {
+                        console.error('[passwordSessionManager] Session-expiry callback failed:', error);
+                    }
+                }
             }, delay);
             expiryTimers.set(sessionKey, timer);
         }
