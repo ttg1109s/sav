@@ -332,7 +332,7 @@ Lắp các `TPL_*` vào `#app-root` (đổi tên từ `main.js` ở gốc dự �
 Phần lớn chỉ khai báo hàm. Xen giữa có vài file không thuộc `core/`, đặt cạnh nơi dùng:
 `event/store.js` (`EventStore` — `core/playlist/actions.js` tạo store lúc nạp), `core/dom-refs.js` (ref DOM + biến
 runtime, cần `components/app-mount.js`), `service/task-manager.js`, `service/db.js`, `service/component-dynamic.js`,
-`service/blob-url.js`, `service/song-key-cipher.js`, `service/password-crypto.js`, `service/password-store.js`, `service/password-session.js`, `event/workflow/generic-drawer-helpers.js`,
+`service/blob-url.js`, `service/song-key-cipher.js`, `service/password-crypto.js`, `service/password-session.js`, `event/workflow/generic-drawer-helpers.js`,
 `event/workflow/media-transform-helpers.js`, `lang/language-settings.js` — các file này không có ràng buộc lúc nạp với
 core xung quanh. Nhóm visualizer: `core/visualizer/*` rồi `core/visualizer/groups/<group>/common.js` (group nào có) trước style
 của group.
@@ -356,7 +356,6 @@ của group.
 133. `core/file-manager/folder.js`
 133a. `core/password.js` — Password Core thuần; không phụ thuộc UI/Workflow/DB/Event Bus.
 133b. `core/password-prompt-ui.js` — adapter prompt/alert; cần Password Core và các tiện ích i18n/modal đã nạp trước.
-132b. `service/password-store.js` — adapter credential store; cần `core/password.js` + `service/db.js`.
 132c. `service/password-session.js` — RAM-only Session Manager; cần `core/password.js`.
 134. `core/file-manager/folder-picker-ui.js`
 135. `core/pagination.js`
