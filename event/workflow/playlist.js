@@ -1435,9 +1435,9 @@ const workflowPlaylist = {
      */
     async switchSource(mediaType) {
         // 3 Nguồn sinh key cùng kiểu slug filename -> key trùng có thể làm thao tác hàng loạt nhắm nhầm record.
-            this._exitSelectionMode();
+        this._exitSelectionMode();
 
-            const i18n = MEDIA_SWITCH_I18N[mediaType];
+        const i18n = MEDIA_SWITCH_I18N[mediaType];
             const shieldResult = await withLoadingShield(t('playlistView.loading.generic'), async () => {
                 // Mutate source only after the shield is acquired; a busy shield must leave the current source untouched.
                 this._dropDomNodesIfSourceChanged(mediaType);
@@ -1447,11 +1447,10 @@ const workflowPlaylist = {
                 await workflowPlaylistScope.applyRememberedScope(
                     appState.get('activePlayListFolder')[mediaType],
                     mediaType,
-                    onProgress,
-                    { authorization: access && access.authorization }
+                    onProgress
                 ); // event/workflow/playlist-scope.js
                 workflowPlaylistRender.scrollToCurrentOrTop(); // event/workflow/playlist-render.js
-            });
+        });
         if (shieldResult === LOADING_SHIELD_BUSY) return;
         applyPlaylistSourceChrome(t(i18n.placeholderKey), UPLOAD_ACCEPT_BY_SOURCE[mediaType]); // core/playlist/main.js
         await this._persistPlaylistConfig();
