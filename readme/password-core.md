@@ -125,15 +125,14 @@ if (result.valid && result.authenticated) {
 **Ranh giới bảo mật:** verifier giúp kiểm tra secret mà không lưu plaintext; nó KHÔNG mã hoá media/metadata và không ngăn người có quyền DevTools sửa JavaScript hoặc IndexedDB. Không ghi secret, verifier, salt hay thông tin xác thực vào console. Chưa có lockout/backoff hoặc tích hợp access gate tại mọi miền.
 
 
-## Giai đoạn 3 — Store, Session, Access Gate và thao tác Folder
+## Giai đoạn 3 — Persistence và Session
 
 ### Credential persistence trong Password Workflow
 
-- Dùng store `meta` hiện có với key `passwordCredential:<type>:<id>`; không cần nâng `DB_VERSION` hoặc migration object store.
-- Credential record không chứa secret gốc. Folder credential chứa thêm `protectionSnapshot` và `sessionPolicy`.
-- Bật Password cho Folder ghi credential + ép `excludeFromMainPlaylist=true`, `isReadOnly=true`, `passwordProtected=true` trong một transaction `folders + meta`.
-- Tắt Password xác minh credential trước, sau đó khôi phục hai cờ từ snapshot và xóa credential trong cùng transaction.
-- `updateFolderRecordAtomic()` giữ hai cờ Hidden/Read-only ở trạng thái true khi Folder vẫn có `passwordProtected=true`.
+- Dùng store `meta` với key `passwordCredential:<type>:<id>`; không cần object store riêng.
+- Password Workflow vẫn hỗ trợ record generic theo resource type, nhưng hiện không có miền Folder/Playlist/App nào được tích hợp access gate.
+- Tích hợp Password cho Folder đã được gỡ khỏi ứng dụng. Khi boot, `workflowFolder.removeLegacyPasswordProtection()` chạy một lần: xóa credential Folder cũ, bỏ cờ `passwordProtected`, khôi phục Hidden/Read-only từ `protectionSnapshot` nếu có và lưu marker `folderPasswordRemovalV1`.
+- Folder không còn bị Password ép Hidden/Read-only; hai cài đặt này trở lại là thiết lập độc lập do người dùng quản lý.
 
 ### Session Manager
 
@@ -141,17 +140,10 @@ if (result.valid && result.authenticated) {
 - Hỗ trợ `until-close`, `timed` và `every-open`; timeout được kiểm tra theo thời gian hiện tại khi truy cập.
 - Reload/đóng tab làm mất RAM session. Không có chức năng khôi phục session từ storage.
 
-### Access Gate
+### Trạng thái tích hợp
 
-- Folder Browser xác thực trước khi lưu scope, đọc thuộc tính/dung lượng và xuất ZIP; thao tác sửa Hidden/Read-only bị chặn khi Password đang bật.
-- Visual Background xác thực khi chọn hoặc làm tươi nguồn Folder; nguồn Visual Background tham chiếu Folder được bảo vệ bị gỡ khỏi cấu hình khi boot lại hoặc khi phiên timed hết hạn.
-- Chuyển Source xác thực Folder được nhớ trước khi thay đổi Source; hủy xác thực thì Source hiện tại không đổi.
-- Boot xác thực Folder được nhớ trước khi khôi phục cache. Nếu hủy, app hiển thị scope toàn thư viện (Hidden Folder vẫn bị loại khỏi danh sách chính) và giữ ID Folder đã nhớ trong metadata để lần boot sau hỏi lại.
-- Gate được đặt ngay đầu `applyFolderScope()`, trước `loadPlaylistCacheForSource()`; đây là điểm bảo vệ quan trọng nhất chống nạp cache trước xác thực.
-
-### UI hiện có
-
-Folder Browser → giữ tile Folder → **Đặt mật khẩu / Tắt mật khẩu**. Giao diện hiện dùng hộp thoại prompt/confirm của trình duyệt; hỗ trợ password, PIN, Pattern (nhập thứ tự ô 1-based, phân cách bằng dấu phẩy), lưới Pattern 3×3 hoặc 9×9 và ba chính sách session. Đây là UI chức năng tối thiểu, chưa phải modal thiết kế riêng theo SAV.
+- Folder Browser, Playlist Scope, chuyển Source, boot và Visual Background không còn yêu cầu xác thực Password đối với Folder.
+- Password Workflow, Crypto và Session Manager vẫn còn là hạ tầng generic, chưa được nối với một miền tiêu thụ đang hoạt động.
 
 ### Giới hạn còn lại
 
@@ -164,7 +156,7 @@ Folder Browser → giữ tile Folder → **Đặt mật khẩu / Tắt mật kh�
 ## Giai đoạn 4 — Password Workflow dùng chung
 
 ```text
-Workflow tiêu thụ (Folder / Playlist / App / Visual Background)
+Workflow tiêu thụ (resource adapter được tích hợp trong tương lai)
     -> workflowPassword.requestAccess(resource, { authorization? })
     -> DB service / Crypto / Session
     <- { authorized, status, reason, authorization }
@@ -174,14 +166,13 @@ Workflow tiêu thụ (Folder / Playlist / App / Visual Background)
 - API công khai: `getStatus(resource)`, `requestAccess(resource, options)`, `verify(resource, secret)`, `configure(resource, options)`, `revoke(resource)`, `clearSession(resource)` và `clearAllSessions()`.
 - `requestAccess()` trả kết quả có cấu trúc. Khi xác thực thành công, `authorization` là grant tạm, gắn với đúng resource và hết hạn sau 60 giây. Workflow cha truyền grant xuống Workflow con để một thao tác logic không phải nhập lại secret khi có nhiều access gate lồng nhau. Caller sở hữu grant phải gọi `releaseAuthorization(result)` trong `finally`.
 - `every-open` không tạo session tái sử dụng. Grant chỉ chia sẻ quyền trong cùng thao tác đang chạy; thao tác mở tiếp theo vẫn yêu cầu xác thực.
-- Resource-specific metadata được đăng ký qua `registerResourceAdapter(type, getStatus)`. Folder adapter do Folder Browser đăng ký để báo tồn tại và cờ `passwordProtected`. Password helper không tự đọc Folder record.
-- Session Manager gọi callback do Password Workflow cung cấp khi timeout; Password Workflow thông báo cho các subscriber theo resource type; Playlist và Visual Background tự đăng ký xử lý trạng thái thuộc miền của chúng. Password không trực tiếp đổi Scope hay gỡ nguồn.
-- Folder Browser gọi `configure({type:'folder', id}, {protectionSnapshot})` và `revoke(resource)`. Snapshot Hidden/Read-only được tạo bởi `core/file-manager/folder.js`; đồng bộ `appState` và refresh Folder Browser thuộc Folder consumer. Password Workflow điều phối policy; `service/db.js` cung cấp transaction đa store để credential + Folder flags được ghi nguyên tử.
+- Resource-specific metadata được đăng ký qua `registerResourceAdapter(type, getStatus)`; từng miền tích hợp trong tương lai phải tự cung cấp adapter.
+- Session Manager gọi callback do Password Workflow cung cấp khi timeout; Password Workflow thông báo cho subscriber theo resource type nếu có miền tích hợp.
 - Prompt hiện tại được cô lập trong `core/password-prompt-ui.js` để có thể thay bằng modal SAV sau này mà không đổi hợp đồng nghiệp vụ. `components/password-methods.js` vẫn là component hiển thị tĩnh; không được coi là luồng nhập secret đang hoạt động.
 
 ### Ranh giới và bảo đảm
 
-- Access gate vẫn phải chạy trước khi đọc media hoặc dựng `playlistCache`. `workflowPlaylistScope.applyFolderScope()` là lớp bảo vệ cuối cùng; caller có thể truyền grant đã được cấp để giữ nguyên semantics `every-open` qua các tầng gọi lồng nhau.
+- Khi tích hợp lại một resource, access gate phải chạy trước khi đọc dữ liệu nhạy cảm hoặc dựng cache của resource đó.
 - Credential Playlist/App đã có thể được Password Workflow lưu theo resource key generic, nhưng chưa tự động bật bảo vệ hoặc tích hợp UI tại các miền đó. Mỗi miền phải chủ động gọi `configure()` và `requestAccess()` tại các điểm tiêu thụ phù hợp.
 - Credential record lỗi/hỏng vẫn được xem là trạng thái đã bảo vệ nhưng không hợp lệ; không được tự coi resource là không khóa. Password Workflow phân biệt credential thiếu và credential không hợp lệ để access gate fail-closed.
 - Client-side Password vẫn là access gate, không phải mã hóa dữ liệu. IndexedDB/media có thể bị đọc trực tiếp bởi người có quyền DevTools.
