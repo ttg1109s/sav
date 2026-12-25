@@ -35,58 +35,71 @@ const FOLDER_SETTING_WRITER_BY_FIELD = { // core/file-manager/folder.js
 };
 
 const workflowFolder = {
-    /** Remove legacy Folder password credentials and restore saved Hidden/Read-only flags once during boot. */
+    /** One-time cleanup of legacy Folder Password records and restoration of saved Folder flags. */
     async removeLegacyPasswordProtection() {
         return runDbTransaction(['folders', 'meta'], 'readwrite', (tx) => {
             const folders = tx.objectStore('folders');
             const meta = tx.objectStore('meta');
-            const result = { status: 'ok', restoredCount: 0, removedCredentialCount: 0 };
-            const folderCursorRequest = folders.openCursor();
-            folderCursorRequest.onerror = () => tx.abort();
-            folderCursorRequest.onsuccess = () => {
-                const cursor = folderCursorRequest.result;
-                if (!cursor) return;
-                const folder = cursor.value || {};
-                const credentialKey = 'passwordCredential:folder:' + cursor.key;
-                const credentialRequest = meta.get(credentialKey);
-                credentialRequest.onerror = () => tx.abort();
-                credentialRequest.onsuccess = () => {
-                    const credential = credentialRequest.result;
-                    const next = { ...folder };
-                    let changed = false;
-                    if (next.passwordProtected === true) {
-                        delete next.passwordProtected;
-                        changed = true;
-                    }
-                    const snapshot = credential && credential.protectionSnapshot;
-                    if (snapshot && typeof snapshot === 'object') {
-                        next.excludeFromMainPlaylist = snapshot.excludeFromMainPlaylist === true;
-                        next.isReadOnly = snapshot.isReadOnly === true;
-                        changed = true;
-                        result.restoredCount++;
-                    }
-                    if (credential !== undefined) {
-                        meta.delete(credentialKey);
-                        result.removedCredentialCount++;
-                    }
-                    if (changed) cursor.update(next);
-                    cursor.continue();
-                };
-            };
-            // Remove orphaned Folder credentials whose Folder record no longer exists.
-            const metaCursorRequest = meta.openCursor();
-            metaCursorRequest.onerror = () => tx.abort();
-            metaCursorRequest.onsuccess = () => {
-                const cursor = metaCursorRequest.result;
-                if (!cursor) return;
-                if (typeof cursor.key === 'string' && cursor.key.startsWith('passwordCredential:folder:')) {
-                    cursor.delete();
+            const result = { status: 'ok', skipped: false, restoredCount: 0, removedCredentialCount: 0 };
+            const markerRequest = meta.get('folderPasswordRemovalV1');
+            markerRequest.onerror = () => tx.abort();
+            markerRequest.onsuccess = () => {
+                if (markerRequest.result === true) {
+                    result.skipped = true;
+                    return;
                 }
-                cursor.continue();
+                const metaCursorRequest = () => {
+                    const request = meta.openCursor();
+                    request.onerror = () => tx.abort();
+                    request.onsuccess = () => {
+                        const cursor = request.result;
+                        if (!cursor) {
+                            meta.put(true, 'folderPasswordRemovalV1');
+                            return;
+                        }
+                        if (typeof cursor.key === 'string' && cursor.key.startsWith('passwordCredential:folder:')) {
+                            cursor.delete();
+                            result.removedCredentialCount++;
+                        }
+                        cursor.continue();
+                    };
+                };
+                const folderCursorRequest = folders.openCursor();
+                folderCursorRequest.onerror = () => tx.abort();
+                folderCursorRequest.onsuccess = () => {
+                    const cursor = folderCursorRequest.result;
+                    if (!cursor) {
+                        metaCursorRequest();
+                        return;
+                    }
+                    const folder = cursor.value || {};
+                    const credentialKey = 'passwordCredential:folder:' + cursor.key;
+                    const credentialRequest = meta.get(credentialKey);
+                    credentialRequest.onerror = () => tx.abort();
+                    credentialRequest.onsuccess = () => {
+                        const credential = credentialRequest.result;
+                        const next = { ...folder };
+                        let changed = false;
+                        if (Object.prototype.hasOwnProperty.call(next, 'passwordProtected')) {
+                            delete next.passwordProtected;
+                            changed = true;
+                        }
+                        const snapshot = credential && credential.protectionSnapshot;
+                        if (snapshot && typeof snapshot === 'object') {
+                            next.excludeFromMainPlaylist = snapshot.excludeFromMainPlaylist === true;
+                            next.isReadOnly = snapshot.isReadOnly === true;
+                            changed = true;
+                            result.restoredCount++;
+                        }
+                        if (changed) cursor.update(next);
+                        cursor.continue();
+                    };
+                };
             };
             return result;
         });
     },
+
     // ============================== Đọc ==============================
 
     /** Danh sách record folder theo type; không truyền `type` -> cả 3 loại.
