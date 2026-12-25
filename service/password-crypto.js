@@ -135,7 +135,7 @@ async function createPasswordVerifier(input) {
 }
 
 /**
- * Xác minh secret với record đã đọc từ Password Store.
+ * Xác minh secret với record đã đọc từ Password Workflow/service DB.
  * Không tin record đầu vào: kiểm tra resource binding, version, method, KDF và độ dài salt/verifier.
  */
 async function verifyPasswordSecret(input) {
