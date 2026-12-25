@@ -46,7 +46,8 @@ const workflowAppBoot = {
         await workflowRecorder.loadPersistedConfigOnBoot(); // event/workflow/recorder.js — meta.recorderConfig
         // Performance HUD: khôi phục cấu hình + bật lại nếu lần trước đang bật. Không await — độc lập.
         workflowPerfHud.loadPersistedConfigOnBoot(); // event/workflow/perf-hud.js
-        // Nạp cấu hình nền và loại nguồn Folder đã bật Password trước khi bất kỳ luồng nền nào có thể dùng media đó.
+        // Gỡ dữ liệu Password Folder cũ, khôi phục Hidden/Read-only từ snapshot trước khi nạp các nguồn Folder.
+        await workflowFolder.removeLegacyPasswordProtection();
         await workflowVisualBg.loadPersistedSettingsOnBoot(); // event/workflow/visual-bg-common.js
 
         // Dọn thư mục zip tạm OPFS còn sót từ phiên trước (đóng app giữa lúc nén / lúc modal tải còn mở). Không chặn boot.
@@ -120,27 +121,11 @@ const workflowAppBoot = {
     /** Đọc Scope SAU bước Clear All dở dang (bước đó có thể xoá Scope đang nhớ). @param {string} mediaSource */
     async _loadBootPlaylist(mediaSource) {
         const folderId = appState.get('activePlayListFolder')[mediaSource];
-        const access = folderId
-            ? await workflowPassword.requestAccess({ type: 'folder', id: folderId })
-            : null;
-        if (folderId && !access.authorized) {
-            // Keep the remembered Folder ID in IndexedDB; show the unscoped library for this boot.
-            await workflowPlaylistScope.applyAllSongsScope(mediaSource, BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource]());
-            return;
-        }
-        try {
-            const applied = await workflowPlaylistScope.applyRememberedScope(
-                folderId,
-                mediaSource,
-                BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource](),
-                { authorization: access && access.authorization }
-            ); // event/workflow/playlist-scope.js
-            if (applied && applied.status === 'locked') {
-                await workflowPlaylistScope.applyAllSongsScope(mediaSource, BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource]());
-            }
-        } finally {
-            if (access) workflowPassword.releaseAuthorization(access);
-        }
+        await workflowPlaylistScope.applyRememberedScope(
+            folderId,
+            mediaSource,
+            BOOT_PLAYLIST_PROGRESS_BY_SOURCE[mediaSource]()
+        ); // event/workflow/playlist-scope.js
     },
 
     /** Tiến trình "x/y bài" lúc boot: lớp loading Playlist hiện ở lần báo đầu tiên (thư viện/folder rỗng thì không bao giờ hiện),
