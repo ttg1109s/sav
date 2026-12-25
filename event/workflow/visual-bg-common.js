@@ -168,57 +168,14 @@ const workflowVisualBg = {
     /** Picker Generic Drawer multi-select dùng chung Video/Ảnh (không bao giờ mở đồng thời). */
     _pickerOpen: false,
     _pickerSelectedKeys: [], // thứ tự chọn
-    _authorizedFolderAccess: new Map(), // grant tạm của thao tác chọn nhiều Folder
 
     // ===================== Boot / persist =====================
 
     /** Đọc lại `meta.visualBgConfig` + áp nền — gọi 1 lần lúc boot, SAU workflowConfig.loadOnBoot(). */
     async loadPersistedSettingsOnBoot() {
         this._restoreSavedConfig(await getMeta('visualBgConfig'));
-        await this._clearProtectedFolderOriginsOnBoot();
         VISUAL_BG_APPLY_BY_PENDING[shouldApplyVisualBgPending(true, appConfigVisualBg.getAll().pending.originKind)](); // core/visual-bg-common.js
         this._syncGradientMovementTaskState();
-    },
-
-    _originReferencesFolder(originKind, originId, folderId) {
-        if (originKind === 'group') return originId === folderId;
-        if (originKind === 'groupMulti') return decodeVisualBgMultiOriginId(originId).includes(folderId);
-        return false;
-    },
-
-    async _clearProtectedFolderOriginsOnBoot() {
-        const cfg = appConfigVisualBg.getAll();
-        const origins = [cfg.source, cfg.pending].filter((origin) => origin && origin.originKind);
-        for (const origin of origins) {
-            const ids = origin.originKind === 'group'
-                ? [origin.originId]
-                : origin.originKind === 'groupMulti'
-                    ? decodeVisualBgMultiOriginId(origin.originId)
-                    : [];
-            for (const folderId of ids) {
-                const folder = await getFolderRecord(folderId);
-                if (folder && folder.passwordProtected === true) {
-                    appConfigVisualBg.mutateAll((value) => {
-                        value.source = { originKind: null, originId: null, list: [], videoAudio: {} };
-                        value.pending = { originKind: null, originId: null, list: [] };
-                    });
-                    await this._persist();
-                    this.clearMediaLayers();
-                    console.warn('[workflowVisualBg] Đã bỏ nguồn Visual Background tham chiếu Folder được bảo vệ sau khi khởi động lại.');
-                    return true;
-                }
-            }
-        }
-        return false;
-    },
-
-    async clearSourceForProtectedFolder(folderId) {
-        const cfg = appConfigVisualBg.getAll();
-        const sourceMatches = this._originReferencesFolder(cfg.source.originKind, cfg.source.originId, folderId);
-        const pendingMatches = this._originReferencesFolder(cfg.pending.originKind, cfg.pending.originId, folderId);
-        if (!sourceMatches && !pendingMatches) return false;
-        await this.clearSource();
-        return true;
     },
 
     /** Khôi phục cấu hình đã lưu: field lạ/hỏng giữ mặc định (core thuần), tiếng từng video + Resolution chuẩn hoá ở đây. */
@@ -456,32 +413,16 @@ const workflowVisualBg = {
     async _readGroupMultiOriginKeys(type, originId) {
         const merged = [];
         for (const folderId of decodeVisualBgMultiOriginId(originId)) {
-            const sharedAuthorization = this._authorizedFolderAccess.get(folderId);
-            const access = await workflowPassword.requestAccess(
-                { type: 'folder', id: folderId },
-                { authorization: sharedAuthorization }
-            );
-            if (!access.authorized) return null;
-            try {
-                const map = await getFolderSongMap(folderId); // service/db.js
-                merged.push(...(await this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []))); // core/file-manager/folder.js
-            } finally {
-                if (access.reason !== 'sharedAuthorization') workflowPassword.releaseAuthorization(access);
-            }
+            const map = await getFolderSongMap(folderId); // service/db.js
+            merged.push(...(await this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []))); // core/file-manager/folder.js
         }
         return merged;
     },
 
     /** 'group' — key của 1 folder. */
     async _readGroupOriginKeys(type, originId) {
-        const access = await workflowPassword.requestAccess({ type: 'folder', id: originId });
-        if (!access.authorized) return null;
-        try {
-            const map = await getFolderSongMap(originId);
-            return this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []);
-        } finally {
-            workflowPassword.releaseAuthorization(access);
-        }
+        const map = await getFolderSongMap(originId);
+        return this._applyNextOrderToKeys(type, map ? getFolderSongKeys(map) : []);
     },
 
     /** Sắp `keys` theo `nextOrder`: 'sequential'/'random' giữ thứ tự gốc; 'playlist' áp `displaySortMode` của Playlist. */
@@ -1088,27 +1029,9 @@ const workflowVisualBg = {
     /** Commit picker Thư mục — `folderIds` theo đúng thứ tự chọn thành 1 nguồn 'groupMulti'. */
     async _commitFolderMultiSelection(folderIds, type) {
         if (!folderIds || folderIds.length === 0) return;
-        this._authorizedFolderAccess.clear();
-        for (const folderId of folderIds) {
-            const access = await workflowPassword.requestAccess({ type: 'folder', id: folderId });
-            if (!access.authorized) {
-                this._authorizedFolderAccess.forEach((authorization) => workflowPassword.releaseAuthorization(authorization));
-                this._authorizedFolderAccess.clear();
-                return;
-            }
-            this._authorizedFolderAccess.set(folderId, access.authorization);
-        }
         this._resetSourceForType(type);
-        try {
-            const result = await this._resolveAndCommitSource('groupMulti', encodeVisualBgMultiOriginId(folderIds));
-            await this._showCommitResultModal(result);
-        } finally {
-            this._authorizedFolderAccess.forEach((authorization) => workflowPassword.releaseAuthorization(authorization));
-            this._authorizedFolderAccess.clear();
-        }
+        const result = await this._resolveAndCommitSource('groupMulti', encodeVisualBgMultiOriginId(folderIds));
+        await this._showCommitResultModal(result);
     },
 };
 
-
-// Visual Background owns cleanup of its own references when a protected Folder session expires.
-workflowPassword.subscribeSessionExpired('folder', (resource) => workflowVisualBg.clearSourceForProtectedFolder(resource.id));
