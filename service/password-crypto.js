@@ -12,7 +12,7 @@
  *   verifyPasswordSecret({ record, resource, secret })
  *
  * Kết quả chỉ chứa salt/verifier và metadata; caller phải đưa record qua
- * core/password.js rồi lưu bằng Password Store ở giai đoạn persistence.
+ * core/password.js rồi lưu qua `service/db.js` do Password Workflow điều phối.
  */
 const PASSWORD_CRYPTO_DEFAULT_KDF = Object.freeze({
     name: 'PBKDF2',
